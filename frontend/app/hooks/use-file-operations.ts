@@ -188,10 +188,8 @@ export function useFileOperations(path: string[], query: string = "") {
         } catch {
           toast.error("Failed to create folders")
         }
-      } else if (error instanceof Error) {
-        toast.error(error.message)
       } else {
-        toast.error("Failed to create folders")
+        toast.error(error instanceof Error ? error.message : "Failed to create folders")
       }
       // Mark all files as failed
       if (!silent) {

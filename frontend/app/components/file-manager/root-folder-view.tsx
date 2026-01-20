@@ -35,7 +35,7 @@ export default function RootFolderView({ navigate }: RootFolderViewProps) {
               <IconFolder />
             </div>
             <span className="text-[#08091B] truncate max-w-[100cqi]" title="My Documents">
-              My Documents
+              Personal
             </span>
           </div>
           <div className="text-[#08091B]">—</div>
@@ -45,7 +45,7 @@ export default function RootFolderView({ navigate }: RootFolderViewProps) {
           </div>
         </div>
 
-        {/* Team Drives Folder */}
+        {/* Shared Drives Folder */}
         <div
           role="listitem"
           className={cn(
@@ -58,8 +58,8 @@ export default function RootFolderView({ navigate }: RootFolderViewProps) {
             <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
               <IconUsers />
             </div>
-            <span className="text-[#08091B] truncate max-w-[100cqi]" title="Team Drives">
-              Team Drives
+            <span className="text-[#08091B] truncate max-w-[100cqi]" title="Shared Drives">
+              Shared Drives
             </span>
           </div>
           <div className="text-[#08091B]">—</div>

@@ -360,7 +360,7 @@ async def list_documents(
             drive_type_enum = DriveType(drive_type)
         except ValueError:
             raise HTTPException(
-                status_code=400, detail=f"Invalid drive_type: {drive_type}. Must be 'personal' or 'team'"
+                status_code=400, detail=f"Invalid drive_type: {drive_type}. Must be 'personal' or 'shared'"
             )
 
     # Extract user domain
@@ -381,6 +381,7 @@ async def list_documents(
         query=query,
         drive_type=drive_type_enum,
         user_domain=user_domain,
+        user_email=current_user.email,
         path=path,
         depth=depth,
         cursor=cursor,

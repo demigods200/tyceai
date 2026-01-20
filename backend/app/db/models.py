@@ -91,7 +91,31 @@ class IngestionStatus(enum.Enum):
 
 class DriveType(enum.Enum):
     personal = "personal"
-    team = "team"
+    shared = "shared"
+
+
+class Organization(Base):
+    """
+    Represents a company/organization for shared drives.
+    Auto-created on first shared drive upload from a domain.
+    Access is implicit: any user with matching email domain can access.
+    """
+
+    __tablename__ = "organization"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+
+    # Organization details
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    domain: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
+
+    # Audit
+    created_by_user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id"), nullable=False)
+
+    # Relationships
+    created_by: Mapped["User"] = relationship("User", foreign_keys=[created_by_user_id])
+
+    __table_args__ = (Index("ix_organization_domain_lower", func.lower(text("domain")), unique=True),)
 
 
 class KnowledgeBaseDocumentNew(Base):
@@ -131,19 +155,21 @@ class KnowledgeBaseDocumentNew(Base):
     )
     # File size in bytes (null for folders or files that don't have a size for some reason)
     file_size: Mapped[int | None] = mapped_column(nullable=True, default=None)
-    # Drive type and domain for sharing
+    # Drive type and organization for shared access
     drive_type: Mapped[DriveType] = mapped_column(
         Enum(DriveType),
         nullable=False,
         default=DriveType.personal,
         index=True,
     )
-    domain: Mapped[str | None] = mapped_column(
+    organization_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organization.id", ondelete="CASCADE"),
         nullable=True,
         index=True,
     )
 
     user: Mapped[User] = relationship("User")
+    organization: Mapped["Organization | None"] = relationship("Organization")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")
 
     __table_args__ = (
@@ -157,9 +183,7 @@ class KnowledgeBaseDocumentNew(Base):
         ),
         # Composite indexes for drive type queries
         Index("kb_doc_user_drive_idx", "user_id", "drive_type"),
-        Index("kb_doc_domain_drive_idx", "domain", "drive_type"),
-        # Index for case-insensitive domain queries
-        Index("kb_doc_domain_lower_idx", func.lower(text("domain")), postgresql_where=text("domain IS NOT NULL")),
+        Index("kb_doc_org_drive_idx", "organization_id", "drive_type"),
     )
 
 

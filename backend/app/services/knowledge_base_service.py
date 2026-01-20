@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.models import DriveType, IngestionStatus, KnowledgeBaseDocumentNew
+from app.db.models import DriveType, IngestionStatus, KnowledgeBaseDocumentNew, Organization
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
@@ -32,7 +32,7 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
 from app.utils.documents import all_ancestor_dirs
-from app.utils.email import extract_domain
+from app.utils.email import extract_domain, is_public_email_domain
 from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
@@ -70,15 +70,46 @@ class KnowledgeBaseService:
         self.cohere_client = cohere.ClientV2(settings.COHERE_API_KEY)
         self.final_doc_limit = final_doc_limit
 
-    @staticmethod
-    def _determine_drive_type_and_domain(virtual_path: str, user_email: str) -> tuple[DriveType, str | None]:
-        """Determine drive_type and domain based on virtual_path prefix."""
-        if virtual_path.startswith("team-drives/"):
-            domain = extract_domain(user_email)
-            return DriveType.team, domain
-        else:
-            return DriveType.personal, None
+    async def get_or_create_organization(
+        self, session: AsyncSession, user_id: UUID, user_email: str
+    ) -> Organization | None:
+        """
+        Get or auto-create organization for user's domain.
 
+        Returns None (no org created) if:
+        - User has public email domain (gmail.com, outlook.com, etc.)
+        - User has invalid/missing email
+        """
+        # BLOCK: Don't create org for public email domains
+        if is_public_email_domain(user_email):
+            logger.info(f"Skipping org creation for public email domain: {user_email}")
+            return None
+
+        domain = extract_domain(user_email)
+        if not domain:
+            logger.info(f"Skipping org creation for invalid email: {user_email}")
+            return None
+
+        # Check if org already exists for this domain
+        org = await session.scalar(select(Organization).where(func.lower(Organization.domain) == domain.lower()))
+
+        if org:
+            logger.debug(f"Found existing organization for domain: {domain}")
+            return org
+
+        # Auto-create organization for company domain
+        logger.info(f"Auto-creating organization for domain: {domain}")
+        org = Organization(
+            name=domain.split(".")[0].title(),
+            domain=domain,
+            created_by_user_id=user_id,
+        )
+        session.add(org)
+        await session.flush()
+
+        return org
+
+    @staticmethod
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
         dot_extension = Path(filename).suffix.lower()
@@ -330,12 +361,15 @@ class KnowledgeBaseService:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         s3_key = self.get_document_s3_key(document_id, virtual_path)
 
-        # Determine drive_type and domain from path
-        drive_type, domain = self._determine_drive_type_and_domain(virtual_path, user_email or "")
-
-        # If creating a team drive, validate user has a valid email domain
-        if drive_type == DriveType.team and not domain:
-            raise HTTPException(status_code=400, detail="Cannot create team drive: user email is invalid")
+        # Determine drive_type and organization from path
+        organization_id = None
+        if virtual_path.startswith("team-drives/"):
+            drive_type = DriveType.shared
+            # Get or create organization
+            org = await self.get_or_create_organization(session, user_id, user_email or "")
+            organization_id = org.id if org else None
+        else:
+            drive_type = DriveType.personal
 
         document_stmt = insert(KnowledgeBaseDocumentNew).values(
             id=document_id,
@@ -346,7 +380,7 @@ class KnowledgeBaseService:
             ingestion_status=IngestionStatus.pending,
             file_size=file_size,
             drive_type=drive_type,
-            domain=domain,
+            organization_id=organization_id,
         )
 
         document_stmt = document_stmt.on_conflict_do_update(
@@ -358,7 +392,7 @@ class KnowledgeBaseService:
                 updated_at=datetime.now(),
                 file_size=document_stmt.excluded.file_size,
                 drive_type=document_stmt.excluded.drive_type,
-                domain=document_stmt.excluded.domain,
+                organization_id=document_stmt.excluded.organization_id,
             ),
         ).returning(KnowledgeBaseDocumentNew.id)
 
@@ -465,18 +499,18 @@ class KnowledgeBaseService:
         ),
         ins AS (
             INSERT INTO knowledge_base_document_new
-                (user_id, virtual_path, s3_key, ingestion_status, drive_type, domain, created_at, updated_at)
+                (user_id, virtual_path, s3_key, ingestion_status, drive_type, organization_id, created_at, updated_at)
             SELECT
                 :user_id,
                 p.virtual_path,
                 NULL,
                 NULL,
                 CASE
-                    WHEN p.virtual_path LIKE 'team-drives%' THEN 'team'::drivetype
+                    WHEN p.virtual_path LIKE 'team-drives%' THEN 'shared'::drivetype
                     ELSE 'personal'::drivetype
                 END,
                 CASE
-                    WHEN p.virtual_path LIKE 'team-drives%' THEN :user_domain
+                    WHEN p.virtual_path LIKE 'team-drives%' THEN :organization_id
                     ELSE NULL
                 END,
                 now(),
@@ -497,11 +531,19 @@ class KnowledgeBaseService:
         self, user_id: UUID, folders: list[str], user_email: str | None = None
     ) -> list[CreateFolderResponse]:
         paths_to_create = all_ancestor_dirs(folders)
-        user_domain = extract_domain(user_email) if user_email else None
+
         async with get_db_session() as session:
+            # Check if any team-drives paths exist, get or create organization once
+            has_team_drives = any(path.startswith("team-drives") for path in paths_to_create)
+            organization_id = None
+
+            if has_team_drives and user_email:
+                org = await self.get_or_create_organization(session, user_id, user_email)
+                organization_id = org.id if org else None
+
             insert_stmt = text(self._build_bulk_folder_insert_stmt())
             result = await session.execute(
-                insert_stmt, {"paths": paths_to_create, "user_id": user_id, "user_domain": user_domain}
+                insert_stmt, {"paths": paths_to_create, "user_id": user_id, "organization_id": organization_id}
             )
             result = result.mappings().all()
         return [CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path) for row in result]
@@ -571,8 +613,15 @@ class KnowledgeBaseService:
         if existing_folder:
             return str(existing_folder.id)
 
-        # Determine drive_type and domain from path
-        drive_type, domain = self._determine_drive_type_and_domain(virtual_path, user_email or "")
+        # Determine drive_type and organization from path
+        organization_id = None
+        if virtual_path.startswith("team-drives/"):
+            drive_type = DriveType.shared
+            # Get or create organization
+            org = await self.get_or_create_organization(session, user_id, user_email or "")
+            organization_id = org.id if org else None
+        else:
+            drive_type = DriveType.personal
 
         try:
             folder_stmt = (
@@ -583,7 +632,7 @@ class KnowledgeBaseService:
                     s3_key=None,  # folders are not stored in S3
                     ingestion_status=None,  # Folders don't get ingested
                     drive_type=drive_type,
-                    domain=domain,
+                    organization_id=organization_id,
                 )
                 .returning(KnowledgeBaseDocumentNew.id)
             )
@@ -995,6 +1044,7 @@ class KnowledgeBaseService:
         cursor: str | None = None,
         drive_type: DriveType | None = None,
         user_domain: str | None = None,
+        user_email: str | None = None,
     ) -> tuple[list[FileResponse], bool]:
         """Lists documents for a user with sorting, ordering, and limiting.
 
@@ -1010,15 +1060,32 @@ class KnowledgeBaseService:
                 (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
                 & (KnowledgeBaseDocumentNew.user_id == user_id)
             )
-        elif drive_type == DriveType.team:
-            # Team Drives: team drives in user's domain
-            if user_domain:
-                conditions.append(
-                    (KnowledgeBaseDocumentNew.drive_type == DriveType.team)
-                    & (func.lower(KnowledgeBaseDocumentNew.domain) == user_domain.lower())
+        elif drive_type == DriveType.shared:
+            # Shared Drives: shared drives in user's organization
+            if user_email:
+                user_org = await self.get_or_create_organization(session, user_id, user_email)
+                if user_org:
+                    conditions.append(
+                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
+                        & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
+                    )
+                else:
+                    # User has no org (public email), return empty
+                    return [], False
+            elif user_domain:
+                # Fallback to domain-based lookup if user_email not provided (for backwards compatibility)
+                org = await session.scalar(
+                    select(Organization).where(func.lower(Organization.domain) == user_domain.lower())
                 )
+                if org:
+                    conditions.append(
+                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
+                        & (KnowledgeBaseDocumentNew.organization_id == org.id)
+                    )
+                else:
+                    return [], False
             else:
-                # User has no domain, return empty
+                # No user_email or user_domain, return empty
                 return [], False
         else:
             # Default: show all accessible (for search, etc.)
@@ -1026,12 +1093,24 @@ class KnowledgeBaseService:
                 (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
                 & (KnowledgeBaseDocumentNew.user_id == user_id)
             )
-            # Team drives in user's domain
-            if user_domain:
-                conditions.append(
-                    (KnowledgeBaseDocumentNew.drive_type == DriveType.team)
-                    & (func.lower(KnowledgeBaseDocumentNew.domain) == user_domain.lower())
+            # Shared drives in user's organization
+            if user_email:
+                user_org = await self.get_or_create_organization(session, user_id, user_email)
+                if user_org:
+                    conditions.append(
+                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
+                        & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
+                    )
+            elif user_domain:
+                # Fallback to domain-based lookup
+                org = await session.scalar(
+                    select(Organization).where(func.lower(Organization.domain) == user_domain.lower())
                 )
+                if org:
+                    conditions.append(
+                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
+                        & (KnowledgeBaseDocumentNew.organization_id == org.id)
+                    )
 
         stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
@@ -1139,16 +1218,17 @@ class KnowledgeBaseService:
                     stmt = stmt.where(sort_column > cursor_value)
 
         # Fetch limit + 1 to check if there are more items
-        fetch_limit = limit + 1
+        effective_limit = limit or 100
+        fetch_limit = effective_limit + 1
         stmt = stmt.limit(fetch_limit)
 
         result = await session.execute(stmt)
         documents_orm = list(result.scalars().all())
 
         # Check if there are more items
-        has_more = len(documents_orm) > (limit or 100)
+        has_more = len(documents_orm) > effective_limit
         if has_more:
-            documents_orm = documents_orm[: (limit or 100)]
+            documents_orm = documents_orm[:effective_limit]
 
         # Convert ORM objects to Pydantic models with derived file_name
         documents: list[FileResponse] = []

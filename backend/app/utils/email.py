@@ -4,7 +4,7 @@
 # This list is not exhaustive and will never be complete. There are thousands of public email domain variants
 # across different countries and new providers are constantly emerging.
 # RECOMMENDATION: Replace with domain verification system where organizations must verify domain ownership
-# before enabling team drive sharing. This ensures security by default without maintaining blocklists.
+# before enabling shared drive access. This ensures security by default without maintaining blocklists.
 # See: Organization table design with domain verification
 PUBLIC_EMAIL_DOMAINS = {
     # ============================
@@ -254,7 +254,7 @@ def is_public_email_domain(email: str | None) -> bool:
 
 def validate_team_drive_access(email: str | None, path: str) -> None:
     """
-    Validate that a user can upload to team drives.
+    Validate that a user can upload to shared drives (team-drives).
     Raises HTTPException if user has public email domain and is trying to access team-drives.
 
     Args:
@@ -269,5 +269,5 @@ def validate_team_drive_access(email: str | None, path: str) -> None:
     if path.startswith("team-drives") and is_public_email_domain(email):
         raise HTTPException(
             status_code=403,
-            detail="Users with public email domains cannot upload to team drives. Please use a company email address.",
+            detail="Users with public email domains cannot upload to shared drives. Please use a company email address.",
         )

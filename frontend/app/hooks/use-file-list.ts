@@ -63,7 +63,7 @@ export function useFileList({
   const location = useLocation()
   const pathname = location.pathname
   const queryClient = useQueryClient()
-  console.log("path", path)
+
   const { data, error, isFetching, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["files", path, query, sort],
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
@@ -78,7 +78,7 @@ export function useFileList({
           limit: 100,
           sort_by: "updated_at",
           order: "desc",
-          drive_type: isTeamDrive ? "team" : "personal",
+          drive_type: isTeamDrive ? "shared" : "personal",
         }
 
         if (pageParam) {

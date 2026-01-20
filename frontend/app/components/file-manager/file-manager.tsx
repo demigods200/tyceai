@@ -394,7 +394,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
     onDrop?.(targetPathArray.join("/"))
   }
 
-  const rootLabel = path[0] === "team-drives" ? "Team Drives" : "My Documents"
+  const rootLabel = path[0] === "team-drives" ? "Shared Drives" : "My Documents"
 
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">

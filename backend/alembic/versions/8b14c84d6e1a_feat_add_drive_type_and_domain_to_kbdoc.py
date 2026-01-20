@@ -28,7 +28,7 @@ def upgrade() -> None:
     op.add_column(
         "knowledge_base_document_new",
         sa.Column(
-            "drive_type", sa.Enum("personal", "team", name="drivetype"), nullable=False, server_default="personal"
+            "drive_type", sa.Enum("personal", "shared", name="drivetype"), nullable=False, server_default="personal"
         ),
     )
     op.add_column("knowledge_base_document_new", sa.Column("domain", sa.Text(), nullable=True))
