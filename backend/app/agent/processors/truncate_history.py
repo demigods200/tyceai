@@ -1,8 +1,9 @@
 from logging import getLogger
 
 from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models import ModelRequestParameters
 
-from app.agent.model import get_model
+from app.agent.model import get_model, get_model_settings
 
 logger = getLogger(__name__)
 
@@ -31,6 +32,8 @@ def create_truncate_history_processor(model_name: str):
 
     max_tokens = MODEL_MAX_INPUT_TOKENS.get(model_name, DEFAULT_MAX_INPUT_TOKENS)
     model = get_model(model_name)
+    model_settings = get_model_settings(model_name)
+    request_params = ModelRequestParameters()
 
     async def truncate_history(messages: list[ModelMessage]) -> list[ModelMessage]:
         """Truncate message history to fit within model's context window."""
@@ -38,7 +41,8 @@ def create_truncate_history_processor(model_name: str):
             return messages
 
         try:
-            total_tokens = await model.count_tokens(messages)
+            usage = await model.count_tokens(messages, model_settings, request_params)
+            total_tokens = usage.input_tokens or 0
         except Exception as e:
             logger.error(f"Failed to count tokens for {model_name}: {e}")
             return messages  # Fail open - let the API handle it
@@ -58,7 +62,8 @@ def create_truncate_history_processor(model_name: str):
             # Take the last `mid` messages
             subset = messages[-mid:]
             try:
-                subset_tokens = await model.count_tokens(subset)
+                subset_usage = await model.count_tokens(subset, model_settings, request_params)
+                subset_tokens = subset_usage.input_tokens or 0
                 if subset_tokens <= max_tokens:
                     result_count = mid
                     left = mid + 1  # Try to keep more
