@@ -81,10 +81,6 @@ export class ChatComponent {
     await this.promptsButton.click()
   }
 
-  async selectPrompt(promptName: string) {
-    await this.page.getByRole("button", { name: promptName }).dblclick()
-  }
-
   async openDocumentsDialog() {
     // Ensure chat area is visible and ready
     await this.inputArea.waitFor({ state: "visible" })
@@ -115,15 +111,41 @@ export class ChatComponent {
     await fileChooser.setFiles(filePath)
 
     // Wait for upload to complete
-    const fileName = filePath.split(/[\\/]/).pop() || ""
-    await this.page
-      .locator('[data-testid="attachment-item"]')
-      .filter({ hasText: fileName })
-      .locator('button[data-status="completed"]')
-      .waitFor()
+    await this.verifyAttachmentComplete(filePath)
 
     // Close the Add dropdown
     await this.page.keyboard.press("Escape")
+  }
+
+  async verifyAttachmentComplete(filePath: string) {
+    const fileName = filePath.split(/[\\/]/).pop() || ""
+    await expect(
+      this.page
+        .locator('[data-testid="attachment-item"]')
+        .filter({ hasText: fileName })
+        .locator('button[data-status="completed"]'),
+    ).toBeVisible()
+  }
+
+  async verifyAttachmentNotComplete(filePath: string) {
+    const fileName = filePath.split(/[\\/]/).pop() || ""
+    await expect(
+      this.page
+        .locator('[data-testid="attachment-item"]')
+        .filter({ hasText: fileName })
+        .locator('button[data-status="completed"]'),
+    ).not.toBeVisible()
+  }
+
+  async selectFileToUpload(filePath: string) {
+    const fileChooserPromise = this.page.waitForEvent("filechooser")
+
+    await this.clickAdd()
+    await this.page.getByRole("button", { name: "Upload" }).click()
+    await this.page.getByText("From My Computer").click()
+
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(filePath)
   }
 
   async waitForResponse(timeout = 60000) {
@@ -324,5 +346,27 @@ export class ChatComponent {
   // Clear input area
   async clearInput() {
     await this.inputArea.clear()
+  }
+
+  async verifyChatMode() {
+    await expect(this.page).toHaveURL(/mode=chat/)
+    await this.verifyComposeMessageContainerIsVisible()
+  }
+
+  async verifyComposeMessageContainerIsVisible() {
+    await expect(this.inputArea).toBeVisible()
+    await expect(this.sendButton).toBeVisible()
+    await expect(this.generateButton).toBeVisible()
+    await expect(this.addButton).toBeVisible()
+    await expect(this.searchButton).toBeVisible()
+    await expect(this.promptsButton).toBeVisible()
+  }
+
+  async verifyPromptInsertedInChat(promptComposeMessage: string) {
+    await expect(this.inputArea).toContainText(promptComposeMessage)
+  }
+
+  async verifyAttachmentWarningMessage(text: string) {
+    await expect(this.page.locator('[data-type="error"]').getByText(text)).toBeVisible({ timeout: 10000 })
   }
 }

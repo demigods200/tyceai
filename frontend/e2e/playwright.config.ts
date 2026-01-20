@@ -61,5 +61,26 @@ export default defineConfig({
       },
       dependencies: ["setup"],
     },
+    {
+      name: "webkit",
+      use: {
+        ...devices["Desktop Safari"],
+        storageState: path.join(__dirname, "playwright/.auth/user.json"),
+        viewport: { width: 1920, height: 1080 },
+      },
+      dependencies: ["setup"],
+    },
+    {
+      name: "edge",
+      use: {
+        ...devices["Desktop Edge"],
+        storageState: path.join(__dirname, "playwright/.auth/user.json"),
+        viewport: { width: 1920, height: 1080 },
+        launchOptions: {
+          args: ["--start-maximized"],
+        },
+      },
+      dependencies: ["setup"],
+    },
   ],
 })

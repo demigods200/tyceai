@@ -36,16 +36,28 @@ type Props = {
   multiple?: boolean
   convertDocx?: boolean
   selectionMode: SelectionMode
+  accept?: string[]
   onPick: (files?: S3File[], paths?: string[], meta?: { kind: SelectionMode }) => void
 } & DialogProps
 
-export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
+export default function KnowledgeBaseSelector({
+  multiple,
+  onPick,
+  convertDocx,
+  selectionMode,
+  accept,
+  ...props
+}: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("")
-  const { files, isLoading } = useFileList({ path: currentPath, sort, query: debouncedSearchQuery })
+  const { files, isLoading } = useFileList({
+    path: currentPath,
+    sort,
+    query: debouncedSearchQuery,
+  })
   const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
       onOpenChange(false)
@@ -160,122 +172,130 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
 
               {/* Table Rows */}
               {!isLoading &&
-                files.map((file, i) => (
-                  <div
-                    data-testid="kb-selector-file-item"
-                    key={file.documentId}
-                    className={cn(
-                      "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                      selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
-                    )}
-                    onDoubleClick={(e) => {
-                      e.preventDefault()
-                      if (file.isFolder) {
-                        setSelectedFiles([])
-                        setCurrentPath(file.path.split("/").slice(0, -1))
-                      } else if (!multiple) {
-                        if (file.path.endsWith(".docx") && convertDocx) {
-                          openDocxFile({ documentId: file.documentId, filePath: file.path })
-                        } else {
-                          onOpenChange(false)
-                          onPick([file])
+                files.map((file, i) => {
+                  const isAccepted = file.isFolder || !accept || accept.includes(file.name.split(".").at(-1)!)
+                  return (
+                    <div
+                      data-testid="kb-selector-file-item"
+                      key={file.documentId}
+                      className={cn(
+                        "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                        selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                        !isAccepted && "opacity-50",
+                      )}
+                      onDoubleClick={(e) => {
+                        e.preventDefault()
+                        if (file.isFolder) {
+                          setSelectedFiles([])
+                          setCurrentPath(file.path.split("/").slice(0, -1))
+                        } else if (!multiple && isAccepted) {
+                          if (file.path.endsWith(".docx") && convertDocx) {
+                            openDocxFile({ documentId: file.documentId, filePath: file.path })
+                          } else {
+                            onOpenChange(false)
+                            onPick([file])
+                          }
                         }
-                      }
-                      setSearchQuery("")
-                      setDebouncedSearchQuery("")
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault()
-                      if (
-                        (selectionMode == "files" && file.isFolder) ||
-                        (selectionMode == "folders" && !file.isFolder)
-                      ) {
-                        return
-                      }
-                      if (!e.shiftKey && !e.metaKey) {
-                        if (selectedFiles.includes(file.documentId)) {
-                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
-                        } else {
-                          setSelectedFiles([file.documentId])
+                        setSearchQuery("")
+                        setDebouncedSearchQuery("")
+                      }}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        if (!isAccepted) {
+                          return
                         }
-                      }
-                      if (e.metaKey) {
-                        if (selectedFiles.includes(file.documentId)) {
-                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
-                        } else {
-                          setSelectedFiles((oldFiles) => oldFiles.concat([file.documentId]))
+                        if (
+                          (selectionMode == "files" && file.isFolder) ||
+                          (selectionMode == "folders" && !file.isFolder)
+                        ) {
+                          return
                         }
-                      }
-                      if (e.shiftKey) {
-                        const lastSelectedFile = selectedFiles.at(-1)
-                        if (lastSelectedFile) {
-                          setSelectedFiles((oldFiles) => {
-                            const index = files.findIndex((file) => file.documentId === lastSelectedFile)
-                            let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                            fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
-                            return oldFiles.concat(fileSlice.map((file) => file.documentId))
-                          })
-                        } else {
-                          setSelectedFiles([file.documentId])
+                        if (!e.shiftKey && !e.metaKey) {
+                          if (selectedFiles.includes(file.documentId)) {
+                            setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
+                          } else {
+                            setSelectedFiles([file.documentId])
+                          }
                         }
-                      }
-                    }}>
-                    <div className="place-items-center flex align-center gap-6 @container">
-                      <Button
-                        size="icon"
-                        variant="secondary"
-                        className={cn(
-                          "rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none",
-                          file.isFolder
-                            ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
-                            : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
-                        )}>
-                        {file.documentId === docxDocumentId ? (
-                          <IconLoader2 className="animate-spin" />
-                        ) : file.isFolder ? (
-                          <IconFolder />
-                        ) : (
-                          <FileTypeIcon name={file.name} />
-                        )}
-                      </Button>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
-                        </TooltipTrigger>
-                        <TooltipContent>{file.name}</TooltipContent>
-                      </Tooltip>
-                    </div>
-
-                    <div className="pl-1 text-[#08091B]">
-                      <Tooltip>
-                        <TooltipTrigger className="cursor-pointer">
-                          {!file.isFolder && dayjs().to(file.uploadDate)}
-                        </TooltipTrigger>
-                        <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
-                      </Tooltip>
-                    </div>
-
-                    <div className="flex gap-2 items-center">
-                      {file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending" ? (
-                        <Tooltip>
-                          <TooltipTrigger className="[&_svg]:size-5">
-                            <IconRefresh className="animate-spin direction-reverse" />
-                          </TooltipTrigger>
-                          <TooltipContent>Indexing file for search...</TooltipContent>
-                        </Tooltip>
-                      ) : file.ingestionStatus === "failed" ? (
+                        if (e.metaKey) {
+                          if (selectedFiles.includes(file.documentId)) {
+                            setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
+                          } else {
+                            setSelectedFiles((oldFiles) => oldFiles.concat([file.documentId]))
+                          }
+                        }
+                        if (e.shiftKey) {
+                          const lastSelectedFile = selectedFiles.at(-1)
+                          if (lastSelectedFile) {
+                            setSelectedFiles((oldFiles) => {
+                              const index = files.findIndex((file) => file.documentId === lastSelectedFile)
+                              let fileSlice =
+                                index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
+                              fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
+                              return oldFiles.concat(fileSlice.map((file) => file.documentId))
+                            })
+                          } else {
+                            setSelectedFiles([file.documentId])
+                          }
+                        }
+                      }}>
+                      <div className="place-items-center flex align-center gap-6 @container">
+                        <Button
+                          size="icon"
+                          variant="secondary"
+                          className={cn(
+                            "rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none",
+                            file.isFolder
+                              ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
+                              : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
+                          )}>
+                          {file.documentId === docxDocumentId ? (
+                            <IconLoader2 className="animate-spin" />
+                          ) : file.isFolder ? (
+                            <IconFolder />
+                          ) : (
+                            <FileTypeIcon name={file.name} />
+                          )}
+                        </Button>
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <IconAlertCircle />
+                            <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
                           </TooltipTrigger>
-                          <TooltipContent>Failed to index file for Search</TooltipContent>
+                          <TooltipContent>{file.name}</TooltipContent>
                         </Tooltip>
-                      ) : (
-                        <span className="size-5 px-2.5" />
-                      )}
+                      </div>
+
+                      <div className="pl-1 text-[#08091B]">
+                        <Tooltip>
+                          <TooltipTrigger className="cursor-pointer">
+                            {!file.isFolder && dayjs().to(file.uploadDate)}
+                          </TooltipTrigger>
+                          <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
+                        </Tooltip>
+                      </div>
+
+                      <div className="flex gap-2 items-center">
+                        {file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending" ? (
+                          <Tooltip>
+                            <TooltipTrigger className="[&_svg]:size-5">
+                              <IconRefresh className="animate-spin direction-reverse" />
+                            </TooltipTrigger>
+                            <TooltipContent>Indexing file for search...</TooltipContent>
+                          </Tooltip>
+                        ) : file.ingestionStatus === "failed" ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <IconAlertCircle />
+                            </TooltipTrigger>
+                            <TooltipContent>Failed to index file for Search</TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          <span className="size-5 px-2.5" />
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
             </ScrollArea>
           </div>
         </div>
@@ -291,7 +311,10 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                 if (selectedDocumentId) {
                   const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
                   if (selectedFile && selectedFile.path.endsWith(".docx") && convertDocx) {
-                    return openDocxFile({ documentId: selectedFile.documentId, filePath: selectedFile.path })
+                    return openDocxFile({
+                      documentId: selectedFile.documentId,
+                      filePath: selectedFile.path,
+                    })
                   }
                 }
               }

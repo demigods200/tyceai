@@ -4,6 +4,7 @@ import { createPrompt, updatePrompt } from "@/services/promptServices"
 import type { Prompt } from "@/types/prompt"
 import type { S3File } from "@/types/s3"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
+import { FocusScope } from "@radix-ui/react-focus-scope"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -12,6 +13,7 @@ import { useNavigate } from "react-router"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Button } from "@/components/ui/button"
+import { validatePdf } from "@/lib/fileUtils"
 import { createClient } from "@/lib/supabase/client"
 import { Checkbox } from "../ui/checkbox"
 import { Input } from "../ui/input"
@@ -36,7 +38,7 @@ export default function Prompt({
   const [title, setTitle] = useState(defaultTitle ?? "")
   const [prompt, setPrompt] = useState(content ?? "")
   const queryClient = useQueryClient()
-  const [_error, setError] = useState<string>()
+  const [error, setError] = useState<string>()
   const [isLoading, setIsLoading] = useState(false)
   const [file, setFile] = useState<File>()
   const [kbFile, setKbFile] = useState<S3File>()
@@ -63,6 +65,7 @@ export default function Prompt({
 
     setIsLoading(true)
     setPrompt("")
+    setError(undefined)
     const supabase = createClient()
     const session = await supabase.auth.getSession()
     if (!session.data.session) {
@@ -103,7 +106,10 @@ export default function Prompt({
           setFile(undefined)
           setKbFile(undefined)
           setIsLoading(false)
-          setError("There was an error while extracting prompt. Please try again with another document.")
+
+          const error: string = (await response.json()).detail
+          setError(error ?? "There was an error while extracting prompt. Please try again with another document.")
+          controller.current.abort()
         }
       },
       onmessage(message) {
@@ -146,11 +152,16 @@ export default function Prompt({
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
         "application/pdf": [".pdf"],
       }}
-      onDrop={(acceptedFiles) => {
+      onDrop={async (acceptedFiles) => {
         const acceptedFile = acceptedFiles.at(0)
         if (acceptedFile) {
           let newState = stylePromptType
           if (acceptedFile.name.endsWith(".pdf")) {
+            if (await validatePdf(acceptedFile)) {
+              setError("File is too large in size or has too many pages to process. Please try with different file.")
+              return
+            }
+
             newState = [STYLE_FILTER.WRITING_STYLE]
             setStylePromptType([STYLE_FILTER.WRITING_STYLE])
           }
@@ -188,6 +199,7 @@ export default function Prompt({
             {(kbFile || type === "style") && <input type="hidden" name="filename" value={kbFile?.name || ""} />}
             <div className="flex items-center gap-2">
               <Input
+                data-testid="prompt-name-input"
                 name="title"
                 value={title}
                 onChange={(e) => setTitle(e.currentTarget.value)}
@@ -319,6 +331,7 @@ export default function Prompt({
               />
               {isLoading && <IconLoader2 className="animate-spin absolute bottom-0 right-0 m-2 text-primary" />}
             </div>
+            {error && <small className="text-red-600 -my-4">{error}</small>}
           </form>
           <footer className="flex justify-end gap-2">
             <Button
@@ -340,28 +353,31 @@ export default function Prompt({
               Save
             </Button>
           </footer>
-          <KnowledgeBaseSelector
-            open={showKbSelector}
-            onOpenChange={setShowKbSelector}
-            convertDocx={true}
-            selectionMode="files"
-            onPick={(selectedFiles?: S3File[]) => {
-              const selectedFile = selectedFiles?.[0]
-              if (selectedFile) {
-                let newState = stylePromptType
-                if (selectedFile.name.endsWith(".pdf")) {
-                  newState = [STYLE_FILTER.WRITING_STYLE]
-                  setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+          <FocusScope>
+            <KnowledgeBaseSelector
+              open={showKbSelector}
+              onOpenChange={setShowKbSelector}
+              convertDocx={true}
+              selectionMode="files"
+              accept={["pdf", "tc"]}
+              onPick={(selectedFiles?: S3File[]) => {
+                const selectedFile = selectedFiles?.[0]
+                if (selectedFile) {
+                  let newState = stylePromptType
+                  if (selectedFile.name.endsWith(".pdf")) {
+                    newState = [STYLE_FILTER.WRITING_STYLE]
+                    setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+                  }
+                  setKbFile(selectedFile)
+                  setFile(undefined)
+                  controller.current.abort()
+                  controller.current = new AbortController()
+                  extractPrompt(selectedFile, newState)
                 }
-                setKbFile(selectedFile)
-                setFile(undefined)
-                controller.current.abort()
-                controller.current = new AbortController()
-                extractPrompt(selectedFile, newState)
-              }
-              setShowKbSelector(false)
-            }}
-          />
+                setShowKbSelector(false)
+              }}
+            />
+          </FocusScope>
         </section>
       )}
     </Dropzone>

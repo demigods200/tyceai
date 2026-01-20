@@ -60,7 +60,7 @@ export default function PromptLibraryDialog({
           </DialogHeader>
 
           {selectedPrompt && (
-            <div className="px-6 pb-4 pt-0 flex flex-col gap-2 h-[60vh] md:h-[533px] min-h-32">
+            <div className="px-6 pb-4 pt-0 flex flex-col gap-2 h-[60vh] md:max-h-[533px] min-h-32">
               <Prompt prompt={selectedPrompt} onClose={() => setSelectedPrompt(undefined)} />
             </div>
           )}
@@ -118,6 +118,7 @@ export default function PromptLibraryDialog({
                   ) : filtered.length > 0 ? (
                     filtered.map((item) => (
                       <PromptRow
+                        data-testid={`prompt-row`}
                         key={item.id}
                         item={item}
                         onEdit={() => setSelectedPrompt(item)}
@@ -172,8 +173,12 @@ export function PromptRow({ item, onInsert, onEdit }: { item: PromptType; onInse
 
             <div className="min-w-0 flex-1">
               <div>
-                <div className="truncate font-medium">{item.title}</div>
-                <div className="truncate text-xs font-light text-subtitle">{item.content}</div>
+                <div className="truncate font-medium" data-testid="prompt-row-title">
+                  {item.title}
+                </div>
+                <div className="truncate text-xs font-light text-subtitle" data-testid="prompt-row-compose-message">
+                  {item.content}
+                </div>
               </div>
             </div>
           </div>
@@ -182,6 +187,7 @@ export function PromptRow({ item, onInsert, onEdit }: { item: PromptType; onInse
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
+                  data-testid="prompt-row-dropdown-menu"
                   size="icon"
                   variant="ghost"
                   className="h-8 w-8"

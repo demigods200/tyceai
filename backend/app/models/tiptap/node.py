@@ -349,6 +349,7 @@ class ListItem(CustomModel):
 class ListAttrs(CustomModel):
     id: str = Field(default_factory=lambda: generate(size=8))
     type: str | None = Field(default=None)
+    ref: str = Field(default_factory=lambda: generate(size=8))
     start: int | None = Field(default=1)
 
 
@@ -420,7 +421,7 @@ class TableCellAttrs(CustomModel):
     colspan: int = Field(default=1)
     rowspan: int = Field(default=1)
 
-    colwidth: list[int] | None = Field(default=None)
+    colwidth: list[int | float] | None = Field(default=None)
     verticalAlign: Literal["top", "middle", "bottom"] | None = Field(default="top")
 
     background: str | None = Field(default=None)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
@@ -6,54 +6,60 @@ import { useFileOperations } from "@/hooks/use-file-operations"
 import { useMoveFiles } from "@/hooks/use-move-files"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { useFileStore } from "@/stores/file-store"
 import type { S3File } from "@/types/s3"
+import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
 import * as Sentry from "@sentry/react-router"
 import {
   IconArrowDown,
   IconArrowForward,
   IconArrowUp,
   IconCloudUpload,
-  IconDots,
   IconDownload,
-  IconFolder,
   IconLoader2,
-  IconRefresh,
-  IconRestore,
   IconSelectAll,
   IconTrash,
   IconX,
 } from "@tabler/icons-react"
 import { useDropzone } from "react-dropzone"
-import { useNavigate, useSearchParams } from "react-router"
+import { useLocation, useSearchParams } from "react-router"
+import { useShallow } from "zustand/react/shallow"
 
-import dayjs from "@/lib/dayjs"
-import { formatFileSize, stripTrailingSlash } from "@/lib/fileUtils"
-import { cn } from "@/lib/utils"
+import { stripTrailingSlash } from "@/lib/fileUtils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
-import FileTypeIcon from "../icons/file-type-icon"
 import TyceIcon from "../icons/tyce-icon"
 import { Button } from "../ui/button"
 import { ScrollArea } from "../ui/scroll-area"
-import { Skeleton } from "../ui/skeleton"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
-import { FileActions } from "./file-action"
 import FileContextMenu from "./file-context-menu"
+import { FileListItem } from "./file-list-item"
+import { FileListLoading } from "./file-list-loading"
 import MoveSelector from "./move-selector"
 
-type Props = {
-  path: string[]
-  selection?: string[]
-  setSelection?: React.Dispatch<React.SetStateAction<string[]>>
-  draggedFiles?: S3File[]
-  setDraggedFiles?: React.Dispatch<React.SetStateAction<S3File[]>>
-}
+function FileList() {
+  const location = useLocation()
+  const pathname = location.pathname
+  // Memoize path to prevent unnecessary re-renders and effect triggers
+  const path = useMemo(() => {
+    const decoded = decodeURI(pathname).split("/")
+    decoded.splice(0, 2, S3Folder.DOCUMENTS)
+    return decoded
+  }, [pathname])
 
-export default function FileList({ path, selection, setSelection, draggedFiles, setDraggedFiles }: Props) {
-  const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+  // Use a single selector with shallow comparison to prevent unnecessary re-renders
+  const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection, sort, setSort } = useFileStore(
+    useShallow((state) => ({
+      selection: state.selection,
+      setSelection: state.setSelection,
+      draggedFiles: state.draggedFiles,
+      setDraggedFiles: state.setDraggedFiles,
+      clearSelection: state.clearSelection,
+      sort: state.sort,
+      setSort: state.setSort,
+    })),
+  )
   const [rightClickedFile, setRightClickedFile] = useState<S3File | undefined>()
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
-  const isDraggingFiles = draggedFiles && draggedFiles.length > 0
-  const navigate = useNavigate()
+  const isDraggingFiles = Boolean(draggedFiles && draggedFiles.length > 0)
   const [searchParams] = useSearchParams()
   const query = searchParams.get("q") ?? ""
 
@@ -69,23 +75,50 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
   const { openDocxFile, docxPath } = useDocxFile({ callback: (documentId) => openTab({ documentId }) })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload, handleRetryIngestion } = useFileOperations(path)
-  const { files, error, isLoading } = useFileList({ path, sort, query })
-  const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => setSelection?.([]) })
+  const { files, error, isLoading, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useFileList({
+    path,
+    sort,
+    query,
+  })
+  const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => clearSelection() })
+
+  const scrollContainerRef = useRef<React.ComponentRef<typeof ScrollAreaPrimitive.Viewport>>(null)
+  const scrollPositionRef = useRef<number>(0)
+  const prevPathRef = useRef<string[]>(path)
 
   // Filter selected files when files list is updated
   useEffect(() => {
-    if (selection && setSelection) {
-      const availableDocumentIds = files.map((file) => file.documentId)
-      const filteredSelection = selection.filter((documentId) => availableDocumentIds.includes(documentId))
+    const availableDocumentIds = files.map((file) => file.documentId)
+    const filteredSelection = selection.filter((documentId) => availableDocumentIds.includes(documentId))
 
-      if (filteredSelection.length !== selection.length) {
-        setSelection(filteredSelection)
-      }
+    if (filteredSelection.length !== selection.length) {
+      setSelection(filteredSelection)
     }
   }, [files, selection, setSelection])
 
+  // Reset scroll position when path changes
+  useEffect(() => {
+    scrollPositionRef.current = 0
+    prevPathRef.current = path
+    const el = scrollContainerRef.current
+    if (el) {
+      el.scrollTo({ top: 0, behavior: "instant" })
+    }
+  }, [path])
+
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current
+    if (!el) return
+    // Only restore scroll position if we're refetching the same folder (not a new query)
+    // Check that path hasn't changed to avoid restoring scroll from previous folder
+    const pathUnchanged = JSON.stringify(prevPathRef.current) === JSON.stringify(path)
+    if (!isRefetching && scrollPositionRef.current > 0 && pathUnchanged) {
+      el.scrollTo({ top: scrollPositionRef.current, behavior: "instant" })
+    }
+  }, [isRefetching, files, path])
+
   function removeFromSelected(documentId: string) {
-    setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
+    setSelection((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
   }
 
   function canDropOnFolder(targetFolder: S3File, filesToMove: S3File[]): boolean {
@@ -104,7 +137,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
 
   function handleDragStart(e: React.DragEvent, file: S3File) {
     // If the dragged file is in selection, drag all selected files; otherwise drag just this file
-    const filesToDrag = selection?.includes(file.documentId)
+    const filesToDrag = selection.includes(file.documentId)
       ? files.filter((f) => selection.includes(f.documentId))
       : [file]
 
@@ -182,7 +215,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
   }
 
   // Get selected files for context menu
-  const selectedFiles = selection?.map((id) => files.find((f) => f.documentId === id)) ?? []
+  const selectedFiles = (selection?.map((id) => files.find((f) => f.documentId === id)) ?? []) as (S3File | undefined)[]
   const filteredFiles = [...selectedFiles, rightClickedFile].filter(Boolean) as S3File[]
 
   return (
@@ -212,7 +245,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
               onClick={() => {
-                setSort((old) => ({ name: old.name === "desc" ? "asc" : "desc" }))
+                setSort((oldSort) => ({ name: oldSort.name === "desc" ? "asc" : "desc" }))
               }}>
               Name
               {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
@@ -221,7 +254,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
               onClick={() => {
-                setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
+                setSort((oldSort) => ({ updateDate: oldSort.updateDate === "desc" ? "asc" : "desc" }))
               }}>
               Last updated
               {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
@@ -230,35 +263,22 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
             <div className="w-10"></div>
           </div>
 
-          <ScrollArea className="h-[calc(100dvh_-_200px)] px-6" viewportClassName="[&>div]:h-full">
-            {isLoading &&
-              Array.from({ length: 5 })
-                .fill(null)
-                .map((_, idx) => (
-                  <div key={idx} className={cn("grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2")}>
-                    <div className="place-items-center flex align-center gap-6">
-                      <Button
-                        size="icon"
-                        variant="secondary"
-                        className="rounded-lg [&_svg]:size-5 pointer-events-none"
-                        asChild>
-                        <Skeleton className="rounded-md bg-neutral-300! select-none" />
-                      </Button>
-                      <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
-                    </div>
-                    <div className="text-[#828282]">
-                      <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
-                    </div>
-                    <div className="text-[#828282]">
-                      <Skeleton className="h-5 w-16 bg-neutral-300 select-none" />
-                    </div>
-                    <div>
-                      <Button variant="ghost" size="icon" className="text-[#828282] size-5">
-                        <IconDots className="size-5" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+          <ScrollArea
+            ref={scrollContainerRef}
+            className="h-[calc(100dvh_-_200px)] px-6"
+            viewportClassName="[&>div]:h-full"
+            onScroll={(e) => {
+              if (!hasNextPage || isFetchingNextPage) return
+              if (e.currentTarget.scrollTop > 0) {
+                scrollPositionRef.current = e.currentTarget.scrollTop
+              }
+              const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
+              // Load more when user is within 200px of bottom
+              if (scrollHeight - scrollTop - clientHeight < 200) {
+                fetchNextPage()
+              }
+            }}>
+            {isLoading && <FileListLoading />}
             {!isLoading &&
               files.length === 0 &&
               !isDragActive &&
@@ -288,166 +308,49 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
 
             {/* Table Rows */}
             {!isLoading &&
-              files.map((file, i, files) => {
-                const isSelected = selection?.includes(file.documentId)
-                const isPrevSelected = selection?.includes(files.at(i - 1)?.documentId ?? "") && i > 0
-                const isNextSelected = selection?.includes(files.at(i + 1)?.documentId ?? "") && i < files.length - 1
-                const isDragOver = dragOverFolderId === file.documentId
-                const isBeingDragged = isDraggingFiles && draggedFiles?.some((f) => f.documentId === file.documentId)
-
-                return (
-                  <div
-                    key={file.documentId}
-                    role="listitem"
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, file)}
-                    onDragEnd={handleDragEnd}
-                    {...(file.isFolder && {
-                      onDragOver: (e: React.DragEvent<HTMLDivElement>) => handleDragOver(e, file),
-                      onDragLeave: handleDragLeave,
-                      onDrop: (e: React.DragEvent<HTMLDivElement>) => handleDrop(e, file),
-                    })}
-                    onContextMenu={() => {
-                      const documentId = file.documentId
-                      if (documentId && selectedFiles.length === 0) {
-                        setRightClickedFile(files.find((f) => f.documentId === documentId))
-                      }
-                    }}
-                    aria-description={file.name}
-                    className={cn(
-                      "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
-                      isSelected ? "bg-primary/10" : "hover:bg-[#f2f2f2] data-[state=open]:bg-[#f2f2f2]",
-                      isSelected && isPrevSelected && "rounded-t-none",
-                      isSelected && isNextSelected && "rounded-b-none",
-                      isDragOver && "bg-primary/20 ",
-                      isBeingDragged && "opacity-50",
-                    )}
-                    onDoubleClick={async (e) => {
-                      e.preventDefault()
-                      if (e.metaKey || e.shiftKey || e.ctrlKey) {
-                        return
-                      }
-                      if (file.isFolder) {
-                        setSelection?.([])
-                        navigate("/files/" + file.path.split("/").slice(1, -1).join("/"))
-                      } else if (file.name.endsWith(".docx")) {
-                        openDocxFile({ documentId: file.documentId, filePath: file.path })
-                      } else {
-                        openTab({ documentId: file.documentId, mode: "editor" })
-                      }
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault()
-                      if (!selection || !setSelection) {
-                        return
-                      }
-                      if (!e.shiftKey && !e.metaKey) {
-                        if (selection.includes(file.documentId)) {
-                          removeFromSelected(file.documentId)
-                        } else {
-                          setSelection([file.documentId])
-                        }
-                      }
-                      if (e.metaKey) {
-                        if (selection.includes(file.documentId)) {
-                          removeFromSelected(file.documentId)
-                        } else {
-                          setSelection((oldFiles) => oldFiles.concat([file.documentId]))
-                        }
-                      }
-                      if (e.shiftKey) {
-                        const lastSelectedFile = selection.at(-1)
-                        if (lastSelectedFile) {
-                          setSelection((oldFiles) => {
-                            const index = files.findIndex((file) => file.documentId === lastSelectedFile)
-                            let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                            fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
-                            return oldFiles.concat(fileSlice.map((file) => file.documentId))
-                          })
-                        } else {
-                          setSelection([file.documentId])
-                        }
-                      }
-                    }}>
-                    <div className="place-items-center flex align-center gap-6 @container">
-                      <div
-                        className={cn(
-                          "size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5",
-                          file.isFolder ? "[&_svg]:text-primary bg-[#EAF2FF]" : "[&_svg]:text-[#9747FF] bg-[#E7DDFF]",
-                        )}>
-                        {file.path === docxPath ? (
-                          <IconLoader2 className="animate-spin" />
-                        ) : file.isFolder ? (
-                          <IconFolder />
-                        ) : (
-                          <FileTypeIcon name={file.name} />
-                        )}
-                      </div>
-                      <span className="text-[#08091B] truncate max-w-[100cqi]" title={file.name}>
-                        {file.name}
-                      </span>
-                    </div>
-
-                    <div className="text-[#08091B]">
-                      <Tooltip disableHoverableContent>
-                        <TooltipTrigger className="cursor-pointer">
-                          {!file.isFolder && dayjs().to(file.uploadDate)}
-                        </TooltipTrigger>
-                        <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
-                      </Tooltip>
-                    </div>
-
-                    <div className="text-[#08091B]">{formatFileSize(file.size)}</div>
-
-                    <div className="flex gap-2 items-center">
-                      {file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending" ? (
-                        <Tooltip disableHoverableContent>
-                          <TooltipTrigger className="[&_svg]:size-5">
-                            <IconRefresh className="animate-spin direction-reverse" data-testid="spinner-ingestion" />
-                          </TooltipTrigger>
-                          <TooltipContent>Indexing file for search...</TooltipContent>
-                        </Tooltip>
-                      ) : file.ingestionStatus === "failed" ? (
-                        <Tooltip disableHoverableContent>
-                          <TooltipTrigger asChild>
-                            <button
-                              data-testid="retry-ingestion"
-                              className="[&_svg]:size-5 cursor-pointer hover:opacity-70 transition-opacity"
-                              onClick={async (e) => {
-                                e.stopPropagation()
-                                await handleRetryIngestion(file.documentId)
-                              }}>
-                              <IconRestore className="text-red-500" />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent>Indexing failed - click to retry</TooltipContent>
-                        </Tooltip>
-                      ) : (
-                        <span className="size-5 px-2.5" />
-                      )}
-                      <FileActions file={file} path={path} onDelete={removeFromSelected} />
-                    </div>
-                  </div>
-                )
-              })}
+              files.map((file, i) => (
+                <FileListItem
+                  key={file.documentId}
+                  file={file}
+                  index={i}
+                  files={files}
+                  dragOverFolderId={dragOverFolderId}
+                  path={path}
+                  docxPath={docxPath}
+                  openDocxFile={openDocxFile}
+                  openTab={openTab}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  setRightClickedFile={setRightClickedFile}
+                  handleRetryIngestion={handleRetryIngestion}
+                />
+              ))}
+            {isFetchingNextPage && (
+              <div className="flex justify-center items-center py-4">
+                <IconLoader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            )}
           </ScrollArea>
         </div>
       </FileContextMenu>
 
-      {selection && selection.length > 0 && (
+      {selection.length > 0 && (
         <div className="flex items-center gap-2 fixed bottom-0 mb-12 left-1/2 -translate-x-1/2 bg-primary text-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all">
-          <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => setSelection?.([])}>
+          <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => clearSelection()}>
             <IconX />
           </Button>
           <Button
             size="icon"
             variant="ghost"
             className="size-8 hover:text-primary mr-2"
-            onClick={() => setSelection?.(files.map((file) => file.documentId))}>
+            onClick={() => setSelection(files.map((file) => file.documentId))}>
             <IconSelectAll />
           </Button>
           {selection.length} item{selection.length > 1 && "s"} selected
-          <MoveSelector sourceFiles={selectedFiles.filter(Boolean) as S3File[]} onMove={() => setSelection?.([])}>
+          <MoveSelector sourceFiles={selectedFiles.filter(Boolean) as S3File[]} onMove={() => clearSelection()}>
             <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
               <IconArrowForward />
             </Button>
@@ -473,3 +376,5 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
     </main>
   )
 }
+
+export default memo(FileList)

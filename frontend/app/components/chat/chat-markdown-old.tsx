@@ -73,12 +73,14 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       // react-markdown v10: urlTransform lets us keep non-HTTP schemes
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       urlTransform={((url: string) => url) as any}
-      className="prose text-black prose-li:marker:text-black prose-hr:my-4 prose-headings:mt-0 prose-headings:mb-2 [&_a]:text-primary [&_a]:hover:underline [&_pre]:text-wrap"
+      className="prose text-black prose-li:marker:text-black prose-hr:my-4 prose-headings:mt-0 prose-headings:mb-2 [&_a]:text-primary [&_a]:hover:underline [&_pre]:text-wrap [&_:is(th,td)]:min-w-40 [&_table]:block [&_table]:overflow-x-auto [&_table]:max-w-[100cqi]"
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
           if (href && href.startsWith("tyce://doc/")) {
             const { id, chunkIndex, name } = parseTyceUrl(href)
             const decodedName = name ? decodeURIComponent(name) : undefined
+            const isPDF = decodedName?.endsWith(".pdf")
+            const includeChunk = isPDF && chunkIndex !== null && !isNaN(chunkIndex)
 
             const anchor = (
               <a
@@ -91,7 +93,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                       openTab({
                         documentId: id,
                         mode: "editor",
-                        chunk: chunkIndex !== null && !isNaN(chunkIndex) ? chunkIndex + 1 : undefined,
+                        chunk: includeChunk ? chunkIndex + 1 : undefined,
                       })
                     } catch (error) {
                       console.error("Failed to open tab for document:", id, error)
@@ -107,14 +109,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                 {children}
               </a>
             )
-            const tooltipText =
-              decodedName && chunkIndex !== null && Number.isInteger(chunkIndex)
-                ? `${decodedName} (Page ${chunkIndex + 1})`
-                : decodedName
-                  ? decodedName
-                  : chunkIndex !== null
-                    ? `Page ${chunkIndex + 1}`
-                    : null
+            const tooltipText = decodedName && includeChunk ? `${decodedName} (Page ${chunkIndex + 1})` : decodedName
 
             if (tooltipText) {
               return (

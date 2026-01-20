@@ -1,33 +1,31 @@
 import { useCallback, useEffect, useRef } from "react"
 import { PdfAnnotationBorderStyle, PdfAnnotationSubtype } from "@embedpdf/models"
 import type { AnnotationCapability, PluginRegistry, ScrollCapability } from "@embedpdf/react-pdf-viewer"
-import { useSearchParams } from "react-router"
 
 const FLASH_DURATION_MS = 750
 const FLASH_COLOR = "#64B5F6" // Blue
 const FLASH_OPACITY_PEAK = 0.5
 
-export function usePdfPageFlash(registry: PluginRegistry | null) {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const chunk = searchParams.get("chunk") ? parseInt(searchParams.get("chunk")!, 10) : null
-
+export function usePdfPageFlash() {
   const annotationCapabilityRef = useRef<AnnotationCapability | null>(null)
+  const scrollCapabilityRef = useRef<ScrollCapability | null>(null)
   const flashAnimationRef = useRef<number | null>(null)
   const flashAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
-  const hasFlashedRef = useRef<number | null>(null)
+  const pageChangeUnsubscribeRef = useRef<(() => void) | null>(null)
+  const layoutReadyUnsubscribeRef = useRef<(() => void) | null>(null)
 
-  const getScrollCapability = () => {
-    return registry?.getPlugin("scroll")?.provides?.() as ScrollCapability | undefined
+  // Read chunk fresh from URL to avoid stale closures
+  const getChunkFromUrl = () => {
+    const params = new URLSearchParams(window.location.search)
+    const chunk = params.get("chunk")
+    return chunk ? parseInt(chunk, 10) : null
   }
 
+  // Use native history API to avoid React Router state conflicts
   const clearChunkParam = () => {
-    setSearchParams(
-      (prev) => {
-        prev.delete("chunk")
-        return prev
-      },
-      { replace: true },
-    )
+    const url = new URL(window.location.href)
+    url.searchParams.delete("chunk")
+    window.history.replaceState(null, "", url.toString())
   }
 
   const clearFlash = () => {
@@ -42,11 +40,9 @@ export function usePdfPageFlash(registry: PluginRegistry | null) {
     }
   }
 
-  const flashPage = (pageNumber: number) => {
+  const flashPage = (pageNumber: number, scrollCapability: ScrollCapability) => {
     const annotationCapability = annotationCapabilityRef.current
-    const scrollCapability = getScrollCapability()
-
-    if (!annotationCapability || !scrollCapability) return
+    if (!annotationCapability) return
 
     clearFlash()
 
@@ -106,78 +102,93 @@ export function usePdfPageFlash(registry: PluginRegistry | null) {
   }
 
   useEffect(() => {
-    return () => clearFlash()
+    return () => {
+      clearFlash()
+      layoutReadyUnsubscribeRef.current?.()
+    }
   }, [])
 
-  // Reset hasFlashedRef when chunk is cleared so same page can be flashed again
+  // Handle same-PDF navigation (after initial load)
   useEffect(() => {
-    if (chunk === null) {
-      hasFlashedRef.current = null
-    }
-  }, [chunk])
+    const chunk = getChunkFromUrl()
+    const scrollCapability = scrollCapabilityRef.current
+    if (!chunk || !scrollCapability) return
 
-  // Navigate and flash when chunk changes
-  useEffect(() => {
-    if (chunk === null || !registry || hasFlashedRef.current === chunk) return
+    // Clean up any previous subscriptions
+    pageChangeUnsubscribeRef.current?.()
+    pageChangeUnsubscribeRef.current = null
 
-    const scrollCapability = getScrollCapability()
-    if (!scrollCapability?.scrollToPage) return
-
-    let handled = false
-    const doFlash = () => {
-      if (handled) return
-      handled = true
-      hasFlashedRef.current = chunk
-      flashPage(chunk)
+    // If target page is already visible, flash immediately
+    const visiblePages = scrollCapability.getMetrics().visiblePages
+    scrollCapability.scrollToPage({ pageNumber: chunk, behavior: "smooth", alignY: 0 })
+    if (visiblePages.includes(chunk)) {
+      flashPage(chunk, scrollCapability)
       clearChunkParam()
-    }
-
-    // If already on target page, flash immediately
-    const currentPage = scrollCapability.getLayout?.()?.virtualItems?.[0]?.pageLayouts?.[0]?.pageNumber
-    if (currentPage === chunk) {
-      doFlash()
       return
     }
 
-    const unsubscribe = scrollCapability.onPageChange?.(({ pageNumber }) => {
-      if (pageNumber === chunk) doFlash()
+    // Race: flash on whichever comes first - page becoming current OR scroll completing
+    let hasFlashed = false
+    let unsubPageChange: (() => void) | undefined
+    let unsubScrollState: (() => void) | undefined
+
+    const cleanup = () => {
+      unsubPageChange?.()
+      unsubScrollState?.()
+      pageChangeUnsubscribeRef.current = null
+    }
+
+    const triggerFlash = () => {
+      if (hasFlashed) return
+      hasFlashed = true
+      cleanup()
+      flashPage(chunk, scrollCapability)
+      clearChunkParam()
+    }
+
+    unsubPageChange = scrollCapability.onPageChange?.(({ pageNumber }) => {
+      if (pageNumber === chunk) triggerFlash()
+    })
+    unsubScrollState = scrollCapability.onScroll?.(({ metrics }) => {
+      if (metrics.visiblePages.includes(chunk)) triggerFlash()
     })
 
-    scrollCapability.scrollToPage({ pageNumber: chunk, behavior: "smooth" })
+    pageChangeUnsubscribeRef.current = cleanup
 
-    const fallbackTimeout = setTimeout(doFlash, 1500)
-
-    return () => {
-      clearTimeout(fallbackTimeout)
-      unsubscribe?.()
-    }
-  }, [chunk, registry])
+    return cleanup
+  })
 
   // Called from handlePdfReady to set up annotation capability and initial navigation
-  const initializeFlash = useCallback(
-    (pluginRegistry: PluginRegistry) => {
-      const annotationPlugin = pluginRegistry.getPlugin("annotation")
-      annotationCapabilityRef.current = annotationPlugin?.provides?.() as AnnotationCapability | null
+  const initializeFlash = useCallback((pluginRegistry: PluginRegistry) => {
+    // Cleanup previous document's subscriptions
+    pageChangeUnsubscribeRef.current?.()
+    pageChangeUnsubscribeRef.current = null
+    layoutReadyUnsubscribeRef.current?.()
+    layoutReadyUnsubscribeRef.current = null
 
-      const scrollPlugin = pluginRegistry.getPlugin("scroll")
-      const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
+    const annotationPlugin = pluginRegistry.getPlugin("annotation")
+    annotationCapabilityRef.current = annotationPlugin?.provides?.() as AnnotationCapability | null
 
-      if (scrollCapability?.onLayoutReady) {
-        scrollCapability.onLayoutReady(({ isInitial }) => {
-          if (isInitial && chunk !== null && hasFlashedRef.current !== chunk) {
+    const scrollPlugin = pluginRegistry.getPlugin("scroll")
+    const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
+    scrollCapabilityRef.current = scrollCapability ?? null
+
+    if (scrollCapability?.onLayoutReady) {
+      layoutReadyUnsubscribeRef.current = scrollCapability.onLayoutReady(({ isInitial }) => {
+        if (isInitial) {
+          const chunk = getChunkFromUrl()
+          if (chunk !== null) {
             scrollCapability.scrollToPage({
               pageNumber: chunk,
               behavior: "instant",
             })
-            hasFlashedRef.current = chunk
-            flashPage(chunk)
+            flashPage(chunk, scrollCapability)
             clearChunkParam()
           }
-        })
-      }
-    },
-    [chunk],
-  )
+        }
+      })
+    }
+  }, [])
 
   return { initializeFlash }
 }
