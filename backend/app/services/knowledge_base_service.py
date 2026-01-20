@@ -75,6 +75,7 @@ class KnowledgeBaseService:
     ) -> Organization | None:
         """
         Get or auto-create organization for user's domain.
+        Uses atomic INSERT ... ON CONFLICT to handle concurrent requests safely.
 
         Returns None (no org created) if:
         - User has public email domain (gmail.com, outlook.com, etc.)
@@ -90,22 +91,31 @@ class KnowledgeBaseService:
             logger.info(f"Skipping org creation for invalid email: {user_email}")
             return None
 
-        # Check if org already exists for this domain
-        org = await session.scalar(select(Organization).where(func.lower(Organization.domain) == domain.lower()))
-
-        if org:
-            logger.debug(f"Found existing organization for domain: {domain}")
-            return org
-
-        # Auto-create organization for company domain
-        logger.info(f"Auto-creating organization for domain: {domain}")
-        org = Organization(
+        # Use INSERT ... ON CONFLICT to atomically get-or-create
+        # This prevents race conditions when multiple users from the same domain make concurrent requests
+        stmt = insert(Organization).values(
             name=domain.split(".")[0].title(),
             domain=domain,
             created_by_user_id=user_id,
         )
-        session.add(org)
-        await session.flush()
+
+        # On conflict (domain already exists), do nothing and return the existing row
+        stmt = stmt.on_conflict_do_nothing(index_elements=["domain"]).returning(  # Unique constraint on domain column
+            Organization
+        )
+
+        result = await session.execute(stmt)
+        org = result.scalar_one_or_none()
+
+        if org:
+            logger.info(f"Created new organization for domain: {domain}")
+            return org
+
+        # If insert returned nothing, organization already exists - fetch it
+        org = await session.scalar(select(Organization).where(func.lower(Organization.domain) == domain.lower()))
+
+        if org:
+            logger.debug(f"Found existing organization for domain: {domain}")
 
         return org
 
