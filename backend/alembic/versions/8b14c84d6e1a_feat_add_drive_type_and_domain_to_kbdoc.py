@@ -31,22 +31,10 @@ def upgrade() -> None:
             "drive_type", sa.Enum("personal", "shared", name="drivetype"), nullable=False, server_default="personal"
         ),
     )
-    op.add_column("knowledge_base_document_new", sa.Column("domain", sa.Text(), nullable=True))
 
     # Create indexes
     op.create_index(
-        op.f("ix_knowledge_base_document_new_domain"), "knowledge_base_document_new", ["domain"], unique=False
-    )
-    op.create_index(
         op.f("ix_knowledge_base_document_new_drive_type"), "knowledge_base_document_new", ["drive_type"], unique=False
-    )
-    op.create_index("kb_doc_domain_drive_idx", "knowledge_base_document_new", ["domain", "drive_type"], unique=False)
-    op.create_index(
-        "kb_doc_domain_lower_idx",
-        "knowledge_base_document_new",
-        [sa.literal_column("lower(domain)")],
-        unique=False,
-        postgresql_where=sa.text("domain IS NOT NULL"),
     )
     op.create_index("kb_doc_user_drive_idx", "knowledge_base_document_new", ["user_id", "drive_type"], unique=False)
 
@@ -55,17 +43,9 @@ def downgrade() -> None:
     """Downgrade schema."""
     # Drop indexes
     op.drop_index("kb_doc_user_drive_idx", table_name="knowledge_base_document_new")
-    op.drop_index(
-        "kb_doc_domain_lower_idx",
-        table_name="knowledge_base_document_new",
-        postgresql_where=sa.text("domain IS NOT NULL"),
-    )
-    op.drop_index("kb_doc_domain_drive_idx", table_name="knowledge_base_document_new")
     op.drop_index(op.f("ix_knowledge_base_document_new_drive_type"), table_name="knowledge_base_document_new")
-    op.drop_index(op.f("ix_knowledge_base_document_new_domain"), table_name="knowledge_base_document_new")
 
     # Drop columns
-    op.drop_column("knowledge_base_document_new", "domain")
     op.drop_column("knowledge_base_document_new", "drive_type")
 
     # Drop enum type
