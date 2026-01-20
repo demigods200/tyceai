@@ -95,12 +95,17 @@ def create_truncate_history_processor(model_name: str):
                 right = mid - 1  # On error, be conservative
 
         trimmed = messages[-result_count:]
-        removed_count = len(messages) - result_count
+
+        # Skip leading orphaned tool returns (their tool calls were truncated)
+        while trimmed and trimmed[0].parts and trimmed[0].parts[0].part_kind == "tool-return":
+            trimmed = trimmed[1:]
+
+        removed_count = len(messages) - len(trimmed)
 
         if removed_count > 0:
             logger.warning(
                 f"Truncated {removed_count} messages from history for {model_name}. "
-                f"Original: ~{total_tokens} tokens, keeping {result_count} messages"
+                f"Original: ~{total_tokens} tokens, keeping {len(trimmed)} messages"
             )
 
         return trimmed

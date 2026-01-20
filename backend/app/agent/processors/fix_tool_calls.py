@@ -5,8 +5,11 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, ToolReturnPart
 logger = getLogger(__name__)
 
 
-async def fix_tool_calls(messages: list[ModelMessage]):
-    logger.warning("Running history processor")
+async def fix_tool_calls(messages: list[ModelMessage]) -> list[ModelMessage]:
+    """Fix orphaned tool calls by inserting empty tool returns.
+    This handles the case when user interrupted generation mid-tool-call,
+    leaving a tool call without a corresponding tool return.
+    """
     messages = list(messages)
     for i in range(len(messages) - 1, 0, -1):
         message = messages[i]

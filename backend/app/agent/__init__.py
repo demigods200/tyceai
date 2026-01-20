@@ -186,7 +186,7 @@ def get_agent(model_name: str) -> Agent[Dependencies, str]:
         instructions=[base_instructions],
         toolsets=[get_search_toolset(model_name), get_document_toolset(model_name)],
         model_settings=model_settings,
-        history_processors=[fix_tool_calls, truncate_processor],
+        history_processors=[truncate_processor, fix_tool_calls],
     )
 
 
