@@ -47,7 +47,7 @@ on:
         default: ""
 
   pull_request:
-    types: [opened, labeled, synchronize]
+    types: [ready_for_review, labeled, synchronize]
 
   push:
     branches:
