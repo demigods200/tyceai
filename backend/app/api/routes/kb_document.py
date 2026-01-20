@@ -233,13 +233,15 @@ async def copy_document(current_user: DBUser, document_id: str, request: CopyDoc
     # Makes a copy in the same folder
     knowledge_base_service = KnowledgeBaseService()
     async with get_db_session() as session:
-        kb_document = await knowledge_base_service.get_document_by_id(current_user.id, session, document_id)
+        kb_document = await knowledge_base_service.get_document_by_id(
+            current_user.id, session, document_id, current_user.email
+        )
         if not kb_document:
             raise HTTPException(status_code=404, detail="Document not found")
         if kb_document.is_folder:
             raise HTTPException(status_code=400, detail="Duplicate a folder is not supported yet")
         document_content, _, _ = await knowledge_base_service.download_documents(
-            current_user.id, session, [document_id]
+            current_user.id, session, [document_id], current_user.email
         )
 
         file_path = Path(kb_document.virtual_path)
@@ -268,7 +270,9 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
     try:
         # 1. Delete from database first (but don't commit yet) and get S3 keys to delete
         knowledge_base_service = KnowledgeBaseService()
-        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, [document_id])
+        s3_keys_to_delete = await knowledge_base_service.delete_document(
+            session, current_user.id, [document_id], current_user.email
+        )
 
         # 3. Delete from S3
         try:
@@ -302,7 +306,9 @@ async def bulk_operation(payload: BulkDocumentOperationRequest, session: Databas
     knowledge_base_service = KnowledgeBaseService()
 
     if payload.operation == "delete":
-        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, payload.document_ids)
+        s3_keys_to_delete = await knowledge_base_service.delete_document(
+            session, current_user.id, payload.document_ids, current_user.email
+        )
         if s3_keys_to_delete:
             bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
         await session.commit()
@@ -408,6 +414,7 @@ async def list_by_path(
         path=validated_path,
         include_folders=include_folders,
         depth=depth,
+        user_email=current_user.email,
     )
 
     return ListByPathResponse(documents=documents)
@@ -431,6 +438,7 @@ async def rename_knowledge_base_document_or_folder(
         user_id=current_user.id,
         document_id=request.document_id,
         new_virtual_path=validated_new_path,
+        user_email=current_user.email,
     )
     return RenameDocumentResponse(document_id=request.document_id, new_virtual_path=validated_new_path)
 
@@ -452,6 +460,7 @@ async def download_document(
         user_id=current_user.id,
         session=session,
         document_ids=document_ids,
+        user_email=current_user.email,
     )
 
     headers = {"Content-Disposition": f"attachment; filename={filename}"}
@@ -473,6 +482,7 @@ async def get_document_metadata(
         user_id=current_user.id,
         session=session,
         document_id=document_id,
+        user_email=current_user.email,
     )
 
     if not document:
@@ -498,6 +508,7 @@ async def get_document(
         user_id=current_user.id,
         session=session,
         document_id=document_id,
+        user_email=current_user.email,
     )
 
     if not document:
@@ -521,6 +532,7 @@ async def get_document(
         user_id=current_user.id,
         session=session,
         document_id=document_id,
+        user_email=current_user.email,
     )
 
     return Document(
@@ -547,6 +559,7 @@ async def retry_document_ingestion(
             session=session,
             user_id=current_user.id,
             document_id=document_id,
+            user_email=current_user.email,
         )
         return Response(status_code=status.HTTP_202_ACCEPTED)
     except HTTPException:

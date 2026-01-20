@@ -22,7 +22,7 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     # Create enum type first
-    op.execute("CREATE TYPE drivetype AS ENUM ('personal', 'team')")
+    op.execute("CREATE TYPE drivetype AS ENUM ('personal', 'shared')")
 
     # Add columns with defaults
     op.add_column(

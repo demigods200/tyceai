@@ -109,7 +109,33 @@ class KnowledgeBaseService:
 
         return org
 
-    @staticmethod
+    async def _build_access_condition(
+        self, session: AsyncSession, user_id: UUID, user_email: str | None = None
+    ) -> ColumnElement[bool]:
+        """
+        Build a SQLAlchemy condition that allows access to:
+        - Personal drive documents owned by the user
+        - Shared drive documents in the user's organization
+
+        Returns a condition that can be used in WHERE clauses.
+        """
+        conditions = [
+            # Personal documents owned by user
+            (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
+            & (KnowledgeBaseDocumentNew.user_id == user_id)
+        ]
+
+        # Add shared drive access if user has an organization
+        if user_email:
+            user_org = await self.get_or_create_organization(session, user_id, user_email)
+            if user_org:
+                conditions.append(
+                    (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
+                    & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
+                )
+
+        return or_(*conditions) if len(conditions) > 1 else conditions[0]
+
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
         dot_extension = Path(filename).suffix.lower()
@@ -422,12 +448,15 @@ class KnowledgeBaseService:
         except Exception as status_update_error:
             logger.error(f"Failed to update document status to failed: {status_update_error}")
 
-    async def delete_document(self, session: AsyncSession, user_id: UUID, document_ids: list[str]) -> list[str]:
+    async def delete_document(
+        self, session: AsyncSession, user_id: UUID, document_ids: list[str], user_email: str | None = None
+    ) -> list[str]:
         """Delete a document or folder from the knowledge base tables by document_id."""
         try:
+            access_condition = await self._build_access_condition(session, user_id, user_email)
             query = (
                 delete(KnowledgeBaseDocumentNew)
-                .where(KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id.in_(document_ids))
+                .where(access_condition, KnowledgeBaseDocumentNew.id.in_(document_ids))
                 .returning(KnowledgeBaseDocumentNew)
             )
 
@@ -454,7 +483,7 @@ class KnowledgeBaseService:
                 # Find all documents in this folder
                 folder_query = (
                     delete(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.user_id == user_id, or_(*conditions))
+                    .where(access_condition, or_(*conditions))
                     .returning(KnowledgeBaseDocumentNew)
                 )
                 deleted_documents = await session.scalars(folder_query)
@@ -652,19 +681,21 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail=f"Failed to create folder: {e}")
 
     async def get_document_by_id(
-        self, user_id: UUID, session: AsyncSession, document_id: str
+        self, user_id: UUID, session: AsyncSession, document_id: str, user_email: str | None = None
     ) -> KnowledgeBaseDocumentNew | None:
-        """Get a document by its ID and validate user access."""
-        query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id
-        )
+        """Get a document by its ID and validate user access (personal or shared org documents)."""
+        access_condition = await self._build_access_condition(session, user_id, user_email)
+        query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
         return await session.scalar(query)
 
-    async def update_last_opened(self, user_id: UUID, session: AsyncSession, document_id: str):
+    async def update_last_opened(
+        self, user_id: UUID, session: AsyncSession, document_id: str, user_email: str | None = None
+    ):
         """Update the last_opened_at timestamp for a document without changing updated_at."""
+        access_condition = await self._build_access_condition(session, user_id, user_email)
         update_stmt = (
             update(KnowledgeBaseDocumentNew)
-            .where(KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id)
+            .where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
             .values(
                 last_opened_at=datetime.now(), updated_at=KnowledgeBaseDocumentNew.updated_at  # preserve updated_at
             )
@@ -676,9 +707,10 @@ class KnowledgeBaseService:
         session: AsyncSession,
         user_id: UUID,
         document_id: str,
+        user_email: str | None = None,
     ) -> None:
         """Retry ingestion for a failed document by queueing it to SQS."""
-        document = await self.get_document_by_id(user_id, session, document_id)
+        document = await self.get_document_by_id(user_id, session, document_id, user_email)
         if not document:
             raise HTTPException(status_code=404, detail="Document not found")
 
@@ -1260,12 +1292,14 @@ class KnowledgeBaseService:
         path: str,
         include_folders: bool = True,
         depth: int = 1,
+        user_email: str | None = None,
     ) -> list[FileResponse]:
         """Lists files and folders in a specific path (non-recursive)."""
 
         query_path = Path(path)
 
-        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+        access_condition = await self._build_access_condition(session, user_id, user_email)
+        stmt = select(KnowledgeBaseDocumentNew).where(access_condition)
 
         # Filter documents that are children of this path
         stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.startswith(f"{query_path}/"))
@@ -1318,14 +1352,14 @@ class KnowledgeBaseService:
         user_id: UUID,
         document_id: str,
         new_virtual_path: str,
+        user_email: str | None = None,
     ):
         """
         Only updates the virtual_path in the database - S3 key stays the same since it's based on document ID.
         """
         # 1. First, get the document to check if it exists and get current info
-        query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id == document_id
-        )
+        access_condition = await self._build_access_condition(session, user_id, user_email)
+        query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
         document = await session.scalar(query)
 
         if not document:
@@ -1366,7 +1400,7 @@ class KnowledgeBaseService:
                 stmt_update_children = (
                     update(KnowledgeBaseDocumentNew)
                     .where(
-                        KnowledgeBaseDocumentNew.user_id == user_id,
+                        access_condition,
                         KnowledgeBaseDocumentNew.virtual_path.startswith(old_folder_path),
                         KnowledgeBaseDocumentNew.id != document_id,
                     )
@@ -1407,7 +1441,7 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
 
     async def download_documents(
-        self, user_id: UUID, session: AsyncSession, document_ids: list[str]
+        self, user_id: UUID, session: AsyncSession, document_ids: list[str], user_email: str | None = None
     ) -> tuple[bytes, str, str | None]:
         """
         Download one or more documents by their IDs.
@@ -1416,8 +1450,9 @@ class KnowledgeBaseService:
         if not document_ids:
             raise HTTPException(status_code=400, detail="No document IDs provided")
 
+        access_condition = await self._build_access_condition(session, user_id, user_email)
         query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.user_id == user_id,
+            access_condition,
             KnowledgeBaseDocumentNew.id.in_(document_ids),
             KnowledgeBaseDocumentNew.is_folder == False,
         )
