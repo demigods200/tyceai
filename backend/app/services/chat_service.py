@@ -13,7 +13,7 @@ from fastapi import HTTPException, UploadFile, status
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
+from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -140,11 +140,11 @@ class ChatService:
 
             messages_history.append(ModelRequest.user_text_prompt(prompt))
 
-            model_settings = OpenAIChatModelSettings(
+            model_settings = OpenAIResponsesModelSettings(
                 temperature=settings.TEMPERATURE, openai_service_tier=settings.OPENAI_SERVICE_TIER
             )
             result = await model_request(
-                OpenAIChatModel("gpt-4.1-nano"), messages_history, model_settings=model_settings
+                OpenAIResponsesModel("gpt-4.1-nano"), messages_history, model_settings=model_settings
             )
 
             title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None

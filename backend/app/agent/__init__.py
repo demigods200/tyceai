@@ -7,6 +7,7 @@ from pydantic_ai import Agent, RunContext
 from app.agent.context import Dependencies
 from app.agent.model import get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
+from app.agent.processors.truncate_history import create_truncate_history_processor
 from app.agent.tools import get_document_toolset, get_search_toolset
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
@@ -177,13 +178,14 @@ def get_agent(model_name: str) -> Agent[Dependencies, str]:
     (Structured Outputs) that causes 400 errors with Claude Sonnet/Opus 4.5.
     """
     model_settings = get_model_settings(model_name)
+    truncate_processor = create_truncate_history_processor(model_name)
     return Agent(
         model_name,
         deps_type=Dependencies,
         instructions=[base_instructions],
         toolsets=[get_search_toolset(model_name), get_document_toolset(model_name)],
         model_settings=model_settings,
-        history_processors=[fix_tool_calls],
+        history_processors=[truncate_processor, fix_tool_calls],
     )
 
 

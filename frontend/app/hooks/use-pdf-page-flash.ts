@@ -12,6 +12,7 @@ export function usePdfPageFlash() {
   const flashAnimationRef = useRef<number | null>(null)
   const flashAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
   const pageChangeUnsubscribeRef = useRef<(() => void) | null>(null)
+  const layoutReadyUnsubscribeRef = useRef<(() => void) | null>(null)
 
   // Read chunk fresh from URL to avoid stale closures
   const getChunkFromUrl = () => {
@@ -101,7 +102,10 @@ export function usePdfPageFlash() {
   }
 
   useEffect(() => {
-    return () => clearFlash()
+    return () => {
+      clearFlash()
+      layoutReadyUnsubscribeRef.current?.()
+    }
   }, [])
 
   // Handle same-PDF navigation (after initial load)
@@ -150,13 +154,17 @@ export function usePdfPageFlash() {
     })
 
     pageChangeUnsubscribeRef.current = cleanup
+
+    return cleanup
   })
 
   // Called from handlePdfReady to set up annotation capability and initial navigation
   const initializeFlash = useCallback((pluginRegistry: PluginRegistry) => {
-    // Cleanup previous document's subscription
+    // Cleanup previous document's subscriptions
     pageChangeUnsubscribeRef.current?.()
     pageChangeUnsubscribeRef.current = null
+    layoutReadyUnsubscribeRef.current?.()
+    layoutReadyUnsubscribeRef.current = null
 
     const annotationPlugin = pluginRegistry.getPlugin("annotation")
     annotationCapabilityRef.current = annotationPlugin?.provides?.() as AnnotationCapability | null
@@ -166,7 +174,7 @@ export function usePdfPageFlash() {
     scrollCapabilityRef.current = scrollCapability ?? null
 
     if (scrollCapability?.onLayoutReady) {
-      scrollCapability.onLayoutReady(({ isInitial }) => {
+      layoutReadyUnsubscribeRef.current = scrollCapability.onLayoutReady(({ isInitial }) => {
         if (isInitial) {
           const chunk = getChunkFromUrl()
           if (chunk !== null) {
