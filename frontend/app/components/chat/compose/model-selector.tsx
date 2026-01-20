@@ -38,7 +38,7 @@ const models: Model[] = [
     id: "claude-haiku-4-5-20251001",
     name: "Haiku 4.5",
     icon: <ClaudeIcon className="size-4" />,
-    isBeta: true,
+    isBeta: false,
   },
   {
     id: "claude-opus-4-5-20251101",
