@@ -117,7 +117,7 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
       const pos = editor.state.selection.anchor
       editor
         ?.chain()
-        .setContent(value, { parseOptions: { preserveWhitespace: "full" }, emitUpdate: false })
+        .setContent(value, { parseOptions: { preserveWhitespace: "full" }, emitUpdate: true })
         .setTextSelection(pos)
         .run()
     }

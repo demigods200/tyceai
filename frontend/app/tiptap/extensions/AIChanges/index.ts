@@ -79,7 +79,7 @@ export const AIChanges = Extension.create({
     return {
       applyEdit:
         (id, edit) =>
-        ({ state, editor, chain }) => {
+        ({ editor, chain }) => {
           if (!edit) {
             console.log("No edit to apply")
             return false
@@ -87,14 +87,13 @@ export const AIChanges = Extension.create({
 
           console.log(`Processing ${id}: applying ${edit.operation} on node ${edit.node_id}`)
 
-          const range = getRangeByNodeId(state, edit.node_id)
-
+          const range = getRangeByNodeId(editor.state, edit.node_id)
           const $node = range && editor.state.doc.resolve(range.from)
           const node = createNodeFromHTML(editor, edit.content!, $node?.node())
 
-          if (!state.doc.textContent && edit.operation !== "delete") {
+          if (!editor.state.doc.textContent && edit.operation !== "delete") {
             // when editor is empty apply the edit to first paragraph
-            const firstParagraph = state.doc.nodeAt(1)!
+            const firstParagraph = editor.state.doc.nodeAt(1)!
             console.log(`Performing replace on empty document`)
             const range = { from: 1, to: 1 + firstParagraph.nodeSize }
             chain().setMeta("preventSave", true).insertContentAt(range, node).run()
@@ -112,7 +111,7 @@ export const AIChanges = Extension.create({
             }
           } else if (edit.operation === "replace") {
             if (node) {
-              const hasPreviousSuggestions = hasChangesInRange(state, range.from, range.to)
+              const hasPreviousSuggestions = hasChangesInRange(editor.state, range.from, range.to)
               if (hasPreviousSuggestions) {
                 // If there are existing suggestions, delete them first, then insert new content
                 chain().setMeta("preventSave", true).deleteRange(range).insertContentAt(range.from, node).run()

@@ -71,7 +71,7 @@ export default function Sidebar() {
   })
 
   const {
-    data: documentsResponse = { documents: [] },
+    data: documentsResponse = { documents: [], has_more: false },
     isLoading: isLoadingDocuments,
     error: documentsError,
   } = useQuery<FileListResponse>({
@@ -89,7 +89,7 @@ export default function Sidebar() {
         })
         .json<FileListResponse>(),
     enabled: !!user,
-    placeholderData: { documents: [] },
+    placeholderData: { documents: [], has_more: false },
   })
 
   const documentsToShow = documentsResponse.documents.slice(0, displayedDocCount)
@@ -270,7 +270,7 @@ export default function Sidebar() {
               {!isLoadingDocuments &&
                 !documentsError &&
                 documentsToShow.map((doc) => (
-                  <SidebarMenuItem key={doc.id}>
+                  <SidebarMenuItem key={doc.id} data-testid={`recent-documents-item`}>
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
@@ -315,7 +315,7 @@ export default function Sidebar() {
 
               {!isLoadingChats &&
                 chatsToShow.map((chat) => (
-                  <SidebarMenuItem key={chat.id}>
+                  <SidebarMenuItem key={chat.id} data-testid={`recent-chats-item`}>
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {

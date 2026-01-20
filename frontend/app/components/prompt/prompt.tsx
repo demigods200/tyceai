@@ -4,6 +4,7 @@ import { createPrompt, updatePrompt } from "@/services/promptServices"
 import type { Prompt } from "@/types/prompt"
 import type { S3File } from "@/types/s3"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
+import { FocusScope } from "@radix-ui/react-focus-scope"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -198,6 +199,7 @@ export default function Prompt({
             {(kbFile || type === "style") && <input type="hidden" name="filename" value={kbFile?.name || ""} />}
             <div className="flex items-center gap-2">
               <Input
+                data-testid="prompt-name-input"
                 name="title"
                 value={title}
                 onChange={(e) => setTitle(e.currentTarget.value)}
@@ -351,29 +353,31 @@ export default function Prompt({
               Save
             </Button>
           </footer>
-          <KnowledgeBaseSelector
-            open={showKbSelector}
-            onOpenChange={setShowKbSelector}
-            convertDocx={true}
-            selectionMode="files"
-            accept={["pdf", "tc"]}
-            onPick={(selectedFiles?: S3File[]) => {
-              const selectedFile = selectedFiles?.[0]
-              if (selectedFile) {
-                let newState = stylePromptType
-                if (selectedFile.name.endsWith(".pdf")) {
-                  newState = [STYLE_FILTER.WRITING_STYLE]
-                  setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+          <FocusScope>
+            <KnowledgeBaseSelector
+              open={showKbSelector}
+              onOpenChange={setShowKbSelector}
+              convertDocx={true}
+              selectionMode="files"
+              accept={["pdf", "tc"]}
+              onPick={(selectedFiles?: S3File[]) => {
+                const selectedFile = selectedFiles?.[0]
+                if (selectedFile) {
+                  let newState = stylePromptType
+                  if (selectedFile.name.endsWith(".pdf")) {
+                    newState = [STYLE_FILTER.WRITING_STYLE]
+                    setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+                  }
+                  setKbFile(selectedFile)
+                  setFile(undefined)
+                  controller.current.abort()
+                  controller.current = new AbortController()
+                  extractPrompt(selectedFile, newState)
                 }
-                setKbFile(selectedFile)
-                setFile(undefined)
-                controller.current.abort()
-                controller.current = new AbortController()
-                extractPrompt(selectedFile, newState)
-              }
-              setShowKbSelector(false)
-            }}
-          />
+                setShowKbSelector(false)
+              }}
+            />
+          </FocusScope>
         </section>
       )}
     </Dropzone>

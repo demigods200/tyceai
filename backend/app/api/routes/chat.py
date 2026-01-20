@@ -5,8 +5,10 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import httpx
+import sentry_sdk
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
+from httpx import HTTPStatusError
 from lxml import html
 from pydantic_ai.messages import (
     FinalResultEvent,
@@ -28,7 +30,8 @@ from sqlalchemy.orm import joinedload
 
 from app.agent import get_agent
 from app.agent.context import Dependencies
-from app.agent.model import get_model, get_model_settings
+from app.agent.model import get_model, get_model_settings, get_provider_name
+from app.agent.processors.truncate_history import ContextExceededError
 from app.db.models import Chat, Message, TokenUsage, UsagePurpose
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage
@@ -246,173 +249,201 @@ async def send_message(
         # see <https://github.com/openai/openai-python/blob/v1.54.4/src/openai/_constants.py#L9>
         client = httpx.AsyncClient(timeout=httpx.Timeout(timeout=600, connect=5))
         async with client:
-            deps = Dependencies(
-                user_id=current_user.id,
-                user_name=current_user.user_metadata.get("name"),
-                document_id=document_id,
-                document_path=document_path,
-                document=html.fromstring(chat_request.document_context) if chat_request.document_context else None,
-                mode=mode,
-                toolset_choice=chat_request.toolset_choice,
-                search_filters=chat_request.search_filters,
-            )
-            # providing model here with fresh client to fix "Event loop is closed" error
-            # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
-            # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
-            # **UPDATE**: I think the "Event loop is closed" error is fixed from pydantic-ai side. Trying to remove custom client from model to test it further.
+            try:
+                deps = Dependencies(
+                    user_id=current_user.id,
+                    user_name=current_user.user_metadata.get("name"),
+                    document_id=document_id,
+                    document_path=document_path,
+                    document=html.fromstring(chat_request.document_context) if chat_request.document_context else None,
+                    mode=mode,
+                    toolset_choice=chat_request.toolset_choice,
+                    search_filters=chat_request.search_filters,
+                )
+                # providing model here with fresh client to fix "Event loop is closed" error
+                # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
+                # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
+                # **UPDATE**: I think the "Event loop is closed" error is fixed from pydantic-ai side. Trying to remove custom client from model to test it further.
 
-            agent = get_agent(chat_request.model)
-            model = get_model(chat_request.model)
-            model_settings = get_model_settings(chat_request.model)
+                agent = get_agent(chat_request.model)
+                model = get_model(chat_request.model)
+                model_settings = get_model_settings(chat_request.model)
 
-            result = agent.iter(
-                user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
-            )
-            last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
-            async with result as run:
-                async for node in run:
-                    if await request.is_disconnected():
-                        # user pressed stop generation
-                        break
-                    if agent.is_user_prompt_node(node):
-                        if not node.user_prompt:
-                            continue
-                        part = UserPromptPart(chat_request.content)
-                        message = Message(
-                            id=chat_request.id or uuid.uuid4(),
-                            kind="request",
-                            parts=[to_jsonable_dict(part)],
-                            chat_id=chat_id,
-                            document_id=document_id,
-                            document_context=document_context,
-                            inline_context=inline_context,
-                            attachments=[
-                                f"{attachment.document_id}|{attachment.virtual_path}"
-                                for attachment in chat_request.attachments
-                            ],
-                            attachments_processed=chat_request.attachments_processed,
-                            toolset_choice=chat_request.toolset_choice,
-                            search_filters=chat_request.search_filters,
-                        )
-                        async with AsyncSessionLocal.begin() as msg_session:
-                            msg_session.add(message)
-                    elif agent.is_model_request_node(node):
-                        message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)
-                        async with node.stream(run.ctx) as request_stream:
-                            part = None
-                            async for event in request_stream:
-                                if await request.is_disconnected():
-                                    # user pressed stop generation
-                                    break
-                                match event:
-                                    case PartStartEvent():
-                                        part = event.part
-                                        message.parts.append(to_jsonable_dict(part))
-                                    case PartDeltaEvent():
-                                        match event.delta:
-                                            case TextPartDelta():
-                                                if part is None:
-                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
-                                                part = event.delta.apply(part)
-                                                message.parts[-1] = to_jsonable_dict(part)
-                                            case ToolCallPartDelta():
-                                                if part is None:
-                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
-                                                part = event.delta.apply(part)
-                                                message.parts[-1] = to_jsonable_dict(part)
-                                            case ThinkingPartDelta():
-                                                if part is None:
-                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
-                                                part = event.delta.apply(part)
-                                                message.parts[-1] = to_jsonable_dict(part)
-                                    case FinalResultEvent():
-                                        pass
-
-                                if last_message.get("id") != str(message.id):
-                                    last_message = {}
-
-                                if message.parts[-1].get("args"):
-                                    args = message.parts[-1]["args"]
-                                    if isinstance(args, str):
-                                        message.parts[-1]["args"] = from_json(
-                                            args,  # pyright: ignore[reportAny]
-                                            allow_partial="trailing-strings",
-                                        )
-
-                                    # if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
-                                    #     # Modifying edit tool arguments here
-                                    #     # adding document related details that doesn't need to be LLM-generated
-                                    #     html_doc = None
-                                    #     if document_context is not None:
-                                    #         html_doc = html.fromstring(document_context)
-                                    #     edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
-                                    #     for edit in edits:  # pyright: ignore[reportAny]
-                                    #         node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
-                                    #         if node_id and html_doc is not None:
-                                    #             try:
-                                    #                 node = html_doc.get_element_by_id(node_id)
-                                    #                 edit["content_to_remove"] = etree.tostring(node).decode().strip()
-                                    #             except KeyError:
-                                    #                 pass
-
-                                message_json = to_jsonable_dict(message)
-                                patch = CustomJsonPatch.from_diff(last_message, message_json)
-                                if not patch or patch.patch[0]["op"] == "remove":
-                                    continue
-                                last_message = to_jsonable_dict(message)
-                                yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
-                        async with AsyncSessionLocal.begin() as msg_session:
-                            msg_session.add(message)
-                    elif agent.is_call_tools_node(node):
-                        message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
-                        async with node.stream(run.ctx) as handle_stream:
-                            async for event in handle_stream:
-                                if await request.is_disconnected():
-                                    # user pressed stop generation
-                                    break
-                                match event:
-                                    case FunctionToolCallEvent():
-                                        pass
-                                    case FunctionToolResultEvent():
-                                        match event.result:
-                                            case ToolReturnPart():
-                                                message.parts.append(to_jsonable_dict(event.result))
-                                            case RetryPromptPart():
-                                                message.parts.append(to_jsonable_dict(event.result))
-
-                                if last_message.get("id") != str(message.id):
-                                    last_message = {}
-
-                                message_json = to_jsonable_dict(message)
-                                patch = CustomJsonPatch.from_diff(last_message, message_json)
-                                yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
-                                last_message = message_json.copy()
-                        if message.parts:
+                result = agent.iter(
+                    user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
+                )
+                last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
+                async with result as run:
+                    async for node in run:
+                        if await request.is_disconnected():
+                            # user pressed stop generation
+                            break
+                        if agent.is_user_prompt_node(node):
+                            if not node.user_prompt:
+                                continue
+                            part = UserPromptPart(chat_request.content)
+                            message = Message(
+                                id=chat_request.id or uuid.uuid4(),
+                                kind="request",
+                                parts=[to_jsonable_dict(part)],
+                                chat_id=chat_id,
+                                document_id=document_id,
+                                document_context=document_context,
+                                inline_context=inline_context,
+                                attachments=[
+                                    f"{attachment.document_id}|{attachment.virtual_path}"
+                                    for attachment in chat_request.attachments
+                                ],
+                                attachments_processed=chat_request.attachments_processed,
+                                toolset_choice=chat_request.toolset_choice,
+                                search_filters=chat_request.search_filters,
+                            )
                             async with AsyncSessionLocal.begin() as msg_session:
                                 msg_session.add(message)
-                    elif agent.is_end_node(node):
-                        pass
-                usage = run.usage()
+                        elif agent.is_model_request_node(node):
+                            message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)
+                            async with node.stream(run.ctx) as request_stream:
+                                part = None
+                                async for event in request_stream:
+                                    if await request.is_disconnected():
+                                        # user pressed stop generation
+                                        break
+                                    match event:
+                                        case PartStartEvent():
+                                            part = event.part
+                                            message.parts.append(to_jsonable_dict(part))
+                                        case PartDeltaEvent():
+                                            match event.delta:
+                                                case TextPartDelta():
+                                                    if part is None:
+                                                        raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                    part = event.delta.apply(part)
+                                                    message.parts[-1] = to_jsonable_dict(part)
+                                                case ToolCallPartDelta():
+                                                    if part is None:
+                                                        raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                    part = event.delta.apply(part)
+                                                    message.parts[-1] = to_jsonable_dict(part)
+                                                case ThinkingPartDelta():
+                                                    if part is None:
+                                                        raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                    part = event.delta.apply(part)
+                                                    message.parts[-1] = to_jsonable_dict(part)
+                                        case FinalResultEvent():
+                                            pass
 
-                async with AsyncSessionLocal.begin() as session:
-                    token_usage = TokenUsage(
-                        credit_used_id=credit_used_id,
-                        user_id=uuid.UUID(current_user.id),
-                        purpose=UsagePurpose.assistant,
-                        completion_api_id=None,
-                        prompt_tokens=usage.input_tokens,
-                        completion_tokens=usage.output_tokens,
-                        total_tokens=usage.total_tokens,
-                        cached_tokens=usage.cache_read_tokens,
+                                    if last_message.get("id") != str(message.id):
+                                        last_message = {}
+
+                                    if message.parts[-1].get("args"):
+                                        args = message.parts[-1]["args"]
+                                        if isinstance(args, str):
+                                            message.parts[-1]["args"] = from_json(
+                                                args,  # pyright: ignore[reportAny]
+                                                allow_partial="trailing-strings",
+                                            )
+
+                                        # if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
+                                        #     # Modifying edit tool arguments here
+                                        #     # adding document related details that doesn't need to be LLM-generated
+                                        #     html_doc = None
+                                        #     if document_context is not None:
+                                        #         html_doc = html.fromstring(document_context)
+                                        #     edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
+                                        #     for edit in edits:  # pyright: ignore[reportAny]
+                                        #         node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
+                                        #         if node_id and html_doc is not None:
+                                        #             try:
+                                        #                 node = html_doc.get_element_by_id(node_id)
+                                        #                 edit["content_to_remove"] = etree.tostring(node).decode().strip()
+                                        #             except KeyError:
+                                        #                 pass
+
+                                    message_json = to_jsonable_dict(message)
+                                    patch = CustomJsonPatch.from_diff(last_message, message_json)
+                                    if not patch or patch.patch[0]["op"] == "remove":
+                                        continue
+                                    last_message = to_jsonable_dict(message)
+                                    yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                            async with AsyncSessionLocal.begin() as msg_session:
+                                msg_session.add(message)
+                        elif agent.is_call_tools_node(node):
+                            message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
+                            async with node.stream(run.ctx) as handle_stream:
+                                async for event in handle_stream:
+                                    if await request.is_disconnected():
+                                        # user pressed stop generation
+                                        break
+                                    match event:
+                                        case FunctionToolCallEvent():
+                                            pass
+                                        case FunctionToolResultEvent():
+                                            match event.result:
+                                                case ToolReturnPart():
+                                                    message.parts.append(to_jsonable_dict(event.result))
+                                                case RetryPromptPart():
+                                                    message.parts.append(to_jsonable_dict(event.result))
+
+                                    if last_message.get("id") != str(message.id):
+                                        last_message = {}
+
+                                    message_json = to_jsonable_dict(message)
+                                    patch = CustomJsonPatch.from_diff(last_message, message_json)
+                                    yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                                    last_message = message_json.copy()
+                            if message.parts:
+                                async with AsyncSessionLocal.begin() as msg_session:
+                                    msg_session.add(message)
+                        elif agent.is_end_node(node):
+                            pass
+                    usage = run.usage()
+
+                    async with AsyncSessionLocal.begin() as session:
+                        token_usage = TokenUsage(
+                            credit_used_id=credit_used_id,
+                            user_id=uuid.UUID(current_user.id),
+                            purpose=UsagePurpose.assistant,
+                            completion_api_id=None,
+                            prompt_tokens=usage.input_tokens,
+                            completion_tokens=usage.output_tokens,
+                            total_tokens=usage.total_tokens,
+                            cached_tokens=usage.cache_read_tokens,
+                        )
+                        session.add(token_usage)
+                    logger.warning(
+                        f"Token usage - User: {current_user.id}, Chat: {chat_id}, "
+                        f"Prompt: {usage.input_tokens}, Completion: {usage.output_tokens}, "
+                        f"Cached: {usage.cache_read_tokens}, Cache Write: {usage.cache_write_tokens}, "
+                        f"Total: {usage.total_tokens}"
                     )
-                    session.add(token_usage)
-                logger.warning(
-                    f"Token usage - User: {current_user.id}, Chat: {chat_id}, "
-                    f"Prompt: {usage.input_tokens}, Completion: {usage.output_tokens}, "
-                    f"Cached: {usage.cache_read_tokens}, Cache Write: {usage.cache_write_tokens}, "
-                    f"Total: {usage.total_tokens}"
+                await chat_service.generate_and_save_chat_title(chat_id=chat_id)
+                yield sse_event(event="close")
+            except HTTPStatusError as e:
+                # Model provider API error
+                logger.error(
+                    f"Model provider HTTP error for chat {chat_id}: {e.response.status_code} - {e}", exc_info=True
                 )
-            await chat_service.generate_and_save_chat_title(chat_id=chat_id)
-            yield sse_event(event="close")
+                sentry_sdk.capture_exception(e)
+
+                provider_name = get_provider_name(chat_request.model)
+                error_message = f"{provider_name} had errors. Try again or switch to a different model."
+
+                yield sse_event(event="error", data={"message": error_message})
+                yield sse_event(event="close")
+            except ContextExceededError as e:
+                # Context exceeded and cannot be truncated (single message too large)
+                logger.warning(f"Context exceeded for chat {chat_id}: {e}")
+                yield sse_event(event="error", data={"message": str(e)})
+                yield sse_event(event="close")
+            except Exception as e:
+                # Default error message for all other errors (network errors, connection errors, etc.)
+                # Note: Model provider errors will be HTTPStatusError and caught above
+                logger.error(f"Error in message stream for chat {chat_id}: {e}", exc_info=True)
+                sentry_sdk.capture_exception(e)
+
+                error_message = "Something went wrong while generating your response. Try again."
+
+                yield sse_event(event="error", data={"message": error_message})
+                yield sse_event(event="close")
 
     return StreamingResponse(message_stream(), media_type="text/event-stream")

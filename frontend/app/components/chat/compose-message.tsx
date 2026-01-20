@@ -30,6 +30,7 @@ import {
 import { isServer } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
+import { usePostHog } from "posthog-js/react"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import TurndownService from "turndown"
@@ -96,6 +97,7 @@ export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
   const [mode, setMode] = useState<AgentMode>("manual")
   const token = useGoogleToken()
+  const posthog = usePostHog()
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -126,7 +128,7 @@ export default function ComposeMessage(props: Props) {
     setSelectedModel,
     clearCompose,
   } = useComposeStore((state) => state)
-  const { addAttachments } = useAttachments()
+  const { addExternalAttachments } = useAttachments()
 
   const { editMessage, setEditMessage } = useEditMessageState()
   const { openTab } = useWorkspace()
@@ -320,6 +322,18 @@ export default function ComposeMessage(props: Props) {
     payload.toolset_choice = args.tools
 
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
+
+    posthog?.capture("send_chat_message", {
+      tools_used: args.tools,
+      attachments_count: args.attachments.length,
+      has_document_context: addDocumentContext,
+      has_inline_context: !!inlineContext,
+      search_paths_count: args.searchPaths.length,
+      mode: mode,
+      model: selectedModel,
+      is_edit: !!editMessage,
+    })
+
     setMessage("")
     setAttachments([])
     setEditMessage(null)
@@ -567,7 +581,7 @@ export default function ComposeMessage(props: Props) {
                       title=""
                       className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                       accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                      onChange={(e) => addAttachments(Array.from(e.target.files ?? []))}
+                      onChange={(e) => addExternalAttachments(Array.from(e.target.files ?? []))}
                     />
                     <IconUpload />
                     From My Computer
@@ -777,7 +791,7 @@ export default function ComposeMessage(props: Props) {
               return new File([content], file.name, { type: content.type })
             })
             const processedFiles = await Promise.all(files)
-            addAttachments(processedFiles, attachmentIds)
+            addExternalAttachments(processedFiles, attachmentIds)
           }}
         />
       )}

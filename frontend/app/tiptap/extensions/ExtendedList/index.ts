@@ -192,7 +192,10 @@ function fixListMarkerStyles(doc: Node) {
         const span = node.children[0]?.children[0]?.marks.find((mark) => mark.type.name === "textStyle")
         const marks = new Set(node.children[0]?.children[0]?.marks.map((mark) => mark.type.name))
         const spanAttr = span?.attrs ?? {}
-        let { color = paraAttr.color, fontSize = paraAttr.fontSize, fontFamily = paraAttr.fontFamily } = spanAttr
+        let { color, fontSize, fontFamily } = spanAttr
+        color ??= paraAttr.color
+        fontSize ??= paraAttr.fontSize
+        fontFamily ??= paraAttr.fontFamily
 
         if (color) {
           style.push(`color: ${color}`)

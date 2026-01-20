@@ -96,15 +96,16 @@ export function createNumbering(doc: Node): INumberingOptions {
       let ref: string = ""
       const $node = doc.resolve(pos)
       let depth = $node.depth
+      let level = 0
       while (depth > 1) {
         const n = $node.node(depth)
         if (n && ["orderedList", "bulletList"].includes(n.type.name)) {
           ref = n.attrs.id
+          level++
         }
         depth--
       }
 
-      const level = ($node.depth - 1) / 2
       text = text.replace("{}", String(level + 1))
 
       let existingRef = config.find((num) => num.reference === ref)

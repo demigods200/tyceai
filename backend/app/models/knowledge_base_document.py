@@ -87,6 +87,7 @@ class BulkDocumentOperationRequest(BaseModel):
 
 class ListDocumentsResponse(BaseModel):
     documents: list["FileResponse"]
+    has_more: bool = Field(..., description="Whether there are more documents to fetch")
 
 
 class DownloadDocumentRequest(BaseModel):

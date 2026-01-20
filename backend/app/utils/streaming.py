@@ -52,7 +52,7 @@ class Streamer:
 
 def sse_event(
     *,
-    event: Literal["delta", "close"],
+    event: Literal["delta", "close", "error"],
     id: str = "",
     data: Any = None,
 ):
@@ -62,5 +62,10 @@ def sse_event(
         case "delta":
             if isinstance(data, dict):
                 data = json.dumps(data)
+        case "error":
+            if isinstance(data, dict):
+                data = json.dumps(data)
+            elif isinstance(data, str):
+                data = json.dumps({"message": data})
 
     return f"id: {id}\n" + f"event: {event}\n" + f"data: {data}\n\n"

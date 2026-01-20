@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from app.services.document_parser.context import DocumentContext
 
 
+@no_auto_trace
 @word_element
 class document(WordNSElement):
     """
@@ -72,6 +73,7 @@ class document(WordNSElement):
         return document
 
 
+@no_auto_trace
 @word_element
 class body(WordNSElement):
     """
@@ -183,7 +185,7 @@ class p(WordNSElement):
 
 
 @no_auto_trace
-@word_element("pPr")
+@word_element
 class pPr(WordNSElement):
     """
     Paragraph Properties
@@ -264,7 +266,7 @@ class pPr(WordNSElement):
             left_indent = self.indentation.attrib.get(f"{{{w}}}left")
             if not left_indent:
                 left_indent = self.indentation.attrib.get(f"{{{w}}}start")
-            if left_indent:
+            if left_indent is not None:
                 return twips_to_pt(float(left_indent))
 
     @property
@@ -273,7 +275,7 @@ class pPr(WordNSElement):
             right_indent = self.indentation.attrib.get(f"{{{w}}}right")
             if not right_indent:
                 right_indent = self.indentation.attrib.get(f"{{{w}}}end")
-            if right_indent:
+            if right_indent is not None:
                 return twips_to_pt(float(right_indent))
 
     @property
@@ -283,12 +285,12 @@ class pPr(WordNSElement):
         first_line_indent = None
         if self.indentation is not None:
             first_line_indent = self.indentation.attrib.get(f"{{{w}}}hanging")
-            if not first_line_indent:
+            if first_line_indent is None:
                 first_line_indent = self.indentation.attrib.get(f"{{{w}}}firstLine")
-                if first_line_indent:
+                if first_line_indent is not None:
                     first_line_indent = "-" + first_line_indent
 
-        if first_line_indent:
+        if first_line_indent is not None:
             return twips_to_pt(float(first_line_indent))
 
     @property
@@ -335,6 +337,7 @@ class pPr(WordNSElement):
             return self.rPr
 
 
+@no_auto_trace
 @word_element
 class sectPr(WordNSElement):
     """
@@ -365,6 +368,7 @@ class sectPr(WordNSElement):
             context.root.attrs = attrs
 
 
+@no_auto_trace
 @word_element
 class tbl(WordNSElement):
     """
@@ -451,6 +455,7 @@ class tbl(WordNSElement):
         return table
 
 
+@no_auto_trace
 @word_element
 class tblPr(WordNSElement):
     """
@@ -564,6 +569,13 @@ class tblPr(WordNSElement):
         return table_attrs
 
 
+@no_auto_trace
+@word_element
+class tblPrEx(tblPr):
+    pass
+
+
+@no_auto_trace
 @word_element
 class tblBorders(WordNSElement):
     border_type_map: dict[str, str] = {"single": "solid", "nil": "none"}
@@ -642,6 +654,7 @@ class tblBorders(WordNSElement):
         return border
 
 
+@no_auto_trace
 @word_element
 class tr(WordNSElement):
     """
@@ -662,21 +675,33 @@ class tr(WordNSElement):
             assert isinstance(self.trPr, trPr)
             return self.trPr
 
+    @property
+    def table_properties(self):
+        if hasattr(self, "tblPrEx") and isinstance(self.tblPrEx, tblPrEx):
+            return self.tblPrEx
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
+        table_attrs = TableAttrs()
         if self.properties is not None:
             table_row.attrs = self.properties.to_tiptap(context)
-        for idx, cell in enumerate(self.cells):
+        if self.table_properties is not None:
+            table_attrs = self.table_properties.to_tiptap(context)
+        cell_idx = 0
+        for cell in self.cells:
             if cell.properties.vertical_merge == "continue":
                 continue
             node = cell.to_tiptap(context)
             if context.table_grid:
-                node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
+                node.attrs.colwidth = context.table_grid[cell_idx : cell_idx + node.attrs.colspan]
+                cell_idx += node.attrs.colspan
+            node.attrs.merge_with(TableCellAttrs.from_(table_attrs), ignore_existing_value=False)
             table_row.content.append(node)
         return table_row
 
 
+@no_auto_trace
 @word_element
 class trPr(WordNSElement):
     @property
@@ -691,6 +716,7 @@ class trPr(WordNSElement):
         return TableRow.Attrs(height=self.height)
 
 
+@no_auto_trace
 @word_element
 class tc(WordNSElement):
     """
@@ -717,9 +743,13 @@ class tc(WordNSElement):
         for paragraph in self.paragraphs:
             node = paragraph.to_tiptap(context)
             if isinstance(node, ListItem):
-                assert isinstance(paragraph.properties, pPr) and paragraph.properties.list is not None
-                num_id = paragraph.properties.list.num_id
-                level = paragraph.properties.list.level
+                assert paragraph.properties is not None
+                if paragraph.properties.list is not None:
+                    num_id = paragraph.properties.list.num_id
+                    level = paragraph.properties.list.level
+                elif list_attr := context.get_style(paragraph.properties.style).get("list"):
+                    num_id = list_attr["num_id"]
+                    level = list_attr["lvl"]
                 context.handle_list_item(num_id, level, node, table_cell)
             else:
                 context.clear_list_node_cache(None)
@@ -732,6 +762,7 @@ class tc(WordNSElement):
         return table_cell
 
 
+@no_auto_trace
 @word_element
 class tcPr(WordNSElement):
     """
@@ -833,11 +864,13 @@ class tcPr(WordNSElement):
         return cell_attrs
 
 
+@no_auto_trace
 @word_element
 class tcBorders(tblBorders):
     pass
 
 
+@no_auto_trace
 @word_element
 class tcMar(WordNSElement):
     def parse(self, ele: ObjectifiedElement | None):
@@ -880,6 +913,7 @@ class tcMar(WordNSElement):
         return val
 
 
+@no_auto_trace
 @word_element
 class sdt(WordNSElement):
     """https://learn.microsoft.com/en-us/office/dev/add-ins/word/create-better-add-ins-for-word-with-office-open-xml#work-with-content-controls"""
@@ -890,6 +924,7 @@ class sdt(WordNSElement):
         return tiptap
 
 
+@no_auto_trace
 @word_element
 class numPr(WordNSElement):
     """
@@ -1113,21 +1148,25 @@ class rPr(WordNSElement):
         return marks
 
 
+@no_auto_trace
 @word_element
 class br(WordNSElement):
     pass
 
 
+@no_auto_trace
 @word_element
 class t(WordNSElement):
     pass
 
 
+@no_auto_trace
 @word_element
 class tab(WordNSElement):
     pass
 
 
+@no_auto_trace
 @word_element
 class drawing(WordNSElement):
     """

@@ -13,7 +13,7 @@ from fastapi import HTTPException, UploadFile, status
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
+from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -140,11 +140,11 @@ class ChatService:
 
             messages_history.append(ModelRequest.user_text_prompt(prompt))
 
-            model_settings = OpenAIChatModelSettings(
+            model_settings = OpenAIResponsesModelSettings(
                 temperature=settings.TEMPERATURE, openai_service_tier=settings.OPENAI_SERVICE_TIER
             )
             result = await model_request(
-                OpenAIChatModel("gpt-4.1-nano"), messages_history, model_settings=model_settings
+                OpenAIResponsesModel("gpt-4.1-nano"), messages_history, model_settings=model_settings
             )
 
             title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None
@@ -412,15 +412,10 @@ class ChatService:
 
         semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
         ingestion_service = IngestionService(semaphore)
-        async with self.session_maker() as session:
-            (
-                document_path,
-                document_bytes,
-            ) = await ingestion_service.get_document_content(
-                user_id=uuid.UUID(self.current_user.id),
-                session=session,
-                document_id=str(chat_request.document_id),
-            )
+        document_path, document_bytes = await ingestion_service.get_document_content(
+            user_id=uuid.UUID(self.current_user.id),
+            document_id=str(chat_request.document_id),
+        )
         if not document_bytes:
             document_bytes = b""
         document_name = document_path.split("/")[-1]

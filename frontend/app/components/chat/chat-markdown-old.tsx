@@ -73,7 +73,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       // react-markdown v10: urlTransform lets us keep non-HTTP schemes
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       urlTransform={((url: string) => url) as any}
-      className="prose text-black prose-li:marker:text-black prose-hr:my-4 prose-headings:mt-0 prose-headings:mb-2 [&_a]:text-primary [&_a]:hover:underline [&_pre]:text-wrap"
+      className="prose text-black prose-li:marker:text-black prose-hr:my-4 prose-headings:mt-0 prose-headings:mb-2 [&_a]:text-primary [&_a]:hover:underline [&_pre]:text-wrap [&_:is(th,td)]:min-w-40 [&_table]:block [&_table]:overflow-x-auto [&_table]:max-w-[100cqi]"
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
           if (href && href.startsWith("tyce://doc/")) {
