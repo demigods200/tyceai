@@ -1,6 +1,7 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
+import { CRITICAL, REGRESSION, TABS } from "e2e/utils/test-groups"
 
 import { test } from "../../fixtures/pages"
 
@@ -25,7 +26,7 @@ test.describe("Tabs", () => {
     }
   })
 
-  test("Import DOCX", async ({ homePage, editorPage }) => {
+  test("Import DOCX", { tag: [REGRESSION, TABS, CRITICAL] }, async ({ homePage, editorPage }) => {
     const testFileName = "Test_doc"
     const testFilePath = path.join(
       __dirname,
@@ -50,7 +51,7 @@ test.describe("Tabs", () => {
     await editorPage.verifyCurrentActiveTabByName(testFileName)
   })
 
-  test("Switch between tabs", async ({ homePage, editorPage, page }) => {
+  test("Switch between tabs", { tag: [REGRESSION, TABS, CRITICAL] }, async ({ homePage, editorPage, page }) => {
     await homePage.createNewDocument()
     await editorPage.waitForPageLoad()
 
@@ -70,7 +71,7 @@ test.describe("Tabs", () => {
     await editorPage.verifyCurrentActiveTabByName("Doc1")
   })
 
-  test("Close Tab, Close All, Close Other", async ({ homePage, editorPage }) => {
+  test("Close Tab, Close All, Close Other", { tag: [REGRESSION, TABS, CRITICAL] }, async ({ homePage, editorPage }) => {
     await homePage.createNewDocument()
     createdDocuments.push("New Document.tc")
     await editorPage.waitForPageLoad()

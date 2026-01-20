@@ -1,4 +1,5 @@
 import { test } from "../../fixtures/pages"
+import { CREDITS_SUBSCRIPTION, HIGH, REGRESSION } from "../../utils/test-groups"
 
 test.describe("Credits & Subscription", () => {
   test.beforeEach(async ({ homePage }) => {
@@ -6,7 +7,7 @@ test.describe("Credits & Subscription", () => {
     await homePage.waitForPageLoad()
   })
 
-  test("View current credits balance", async ({ profilePage }) => {
+  test("View current credits balance", { tag: [REGRESSION, CREDITS_SUBSCRIPTION, HIGH] }, async ({ profilePage }) => {
     // Navigate to Profile page
     await profilePage.navigate()
     // Verify credits balance is displayed

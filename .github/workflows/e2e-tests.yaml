@@ -35,10 +35,24 @@ on:
           - ubuntu-latest
         required: false
         default: "test"
+      test_tags:
+        description: "Playwright tags to run (e.g. @regression or @regression|@ai-chat)"
+        type: string
+        required: false
+        default: "@regression"
+      test_tags_exclude:
+        description: "Playwright tags to exclude (e.g. @ai-chat)"
+        type: string
+        required: false
+        default: ""
+
+  pull_request:
+    types: [opened, labeled, synchronize]
+    branches:
+      - main  # Target branch (PR merging into main)
 
   push:
     branches:
-      - dev
       - main
 
 permissions:
@@ -63,8 +77,13 @@ jobs:
   e2e-tests:
     name: Run E2E Tests
     needs: [wait-for-deployment]
-    # Run if: manual trigger OR wait-for-deployment succeeded
-    if: always() && (github.event_name == 'workflow_dispatch' || needs.wait-for-deployment.result == 'success')
+    # Run if: manual trigger OR wait-for-deployment succeeded OR PR (dev -> main) with e2e-tests label
+    if: |
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        needs.wait-for-deployment.result == 'success' ||
+        (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'dev' && (contains(github.event.pull_request.labels.*.name, 'e2e-tests') || contains(github.event.pull_request.labels.*.name, 'e2e-tests-with-ai-chat')))
+      )
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.runner || 'test' }}
     timeout-minutes: 25
 
@@ -97,6 +116,32 @@ jobs:
           echo "BROWSER=$BROWSER" >> $GITHUB_ENV
           echo "🌐 Browser: $BROWSER"
 
+      - name: Determine test tags
+        id: set-tags
+        run: |
+          # Default values
+          TEST_TAGS="@regression"
+          TEST_TAGS_EXCLUDE=""
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # Manual trigger - use inputs
+            TEST_TAGS="${{ github.event.inputs.test_tags }}"
+            TEST_TAGS_EXCLUDE="${{ github.event.inputs.test_tags_exclude }}"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            # PR trigger - determine by label
+            if [ "${{ contains(github.event.pull_request.labels.*.name, 'e2e-tests-with-ai-chat') }}" = "true" ]; then
+              TEST_TAGS="@regression|@ai-chat"
+            elif [ "${{ contains(github.event.pull_request.labels.*.name, 'e2e-tests') }}" = "true" ]; then
+              TEST_TAGS="@regression"
+            fi
+          fi
+          # Push trigger uses defaults (@regression)
+
+          echo "TEST_TAGS=$TEST_TAGS" >> $GITHUB_ENV
+          echo "TEST_TAGS_EXCLUDE=$TEST_TAGS_EXCLUDE" >> $GITHUB_ENV
+          echo "🏷️ Test tags: $TEST_TAGS"
+          echo "🚫 Exclude tags: $TEST_TAGS_EXCLUDE"
+
       - name: Install Playwright CI dependencies
         working-directory: frontend
         run: npx playwright install --with-deps
@@ -111,9 +156,12 @@ jobs:
           # Manual trigger - use input
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             ENV="${{ github.event.inputs.environment }}"
-          # Automatic trigger - determine from branch
+          # Push to main - use prod
           elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
             ENV="prod"
+          # PR trigger - use dev
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            ENV="dev"
           else
             ENV="dev"
           fi
@@ -156,7 +204,14 @@ jobs:
           TEST_USER_PASSWORD: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_PASSWORD_PROD || secrets.TEST_USER_PASSWORD_DEV }}
           BASE_URL: ${{ env.BASE_URL }}
           API_BASE_URL: ${{ env.API_BASE_URL }}
-        run: npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }}
+        run: |
+          if [ -n "${{ env.TEST_TAGS_EXCLUDE }}" ]; then
+            echo "Running with grep: ${{ env.TEST_TAGS }}, grep-invert: ${{ env.TEST_TAGS_EXCLUDE }}"
+            npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }} --grep "${{ env.TEST_TAGS }}" --grep-invert "${{ env.TEST_TAGS_EXCLUDE }}"
+          else
+            echo "Running with grep: ${{ env.TEST_TAGS }}"
+            npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }} --grep "${{ env.TEST_TAGS }}"
+          fi
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
@@ -179,32 +234,42 @@ jobs:
           if-no-files-found: warn
 
       - name: Post result to PR (on failure)
-        if: failure() && github.event_name == 'push'
+        if: failure() && (github.event_name == 'push' || github.event_name == 'pull_request')
         uses: actions/github-script@v7
         with:
           script: |
-            const message = `❌ E2E tests failed on **${{ env.ENVIRONMENT }}** environment (**${{ env.BROWSER }}**) after merge
+            const message = `❌ E2E tests failed on **${{ env.ENVIRONMENT }}** environment (**${{ env.BROWSER }}**)
 
             - **Branch**: \`${{ github.ref_name }}\`
             - **Browser**: ${{ env.BROWSER }}
+            - **Tags**: ${{ env.TEST_TAGS }}
             - **Commit**: ${{ github.sha }}
             - **View Report**: [Test Results](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
 
             Please investigate and fix the failing tests.`;
 
-            // Find PRs associated with this commit
-            const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              commit_sha: context.sha
-            });
-
-            // Comment on each associated PR
-            for (const pr of prs) {
+            if (context.eventName === 'pull_request') {
+              // PR trigger - comment directly on the PR
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                issue_number: pr.number,
+                issue_number: context.payload.pull_request.number,
                 body: message
               });
+            } else {
+              // Push trigger - find associated PRs
+              const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                commit_sha: context.sha
+              });
+
+              for (const pr of prs) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: pr.number,
+                  body: message
+                });
+              }
             }

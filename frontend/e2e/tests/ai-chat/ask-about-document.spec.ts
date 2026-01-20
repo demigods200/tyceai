@@ -2,6 +2,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { test } from "../../fixtures/pages"
+import { AI_CHAT, CRITICAL } from "../../utils/test-groups"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -51,7 +52,7 @@ test.describe("AI Chat - Ask About Document", () => {
   })
 
   for (const doc of testScenarios) {
-    test(`${doc.name} - from KB`, async ({ homePage }) => {
+    test(`${doc.name} - from KB`, { tag: [AI_CHAT, CRITICAL] }, async ({ homePage }) => {
       await homePage.chat.openDocumentsDialog()
       await homePage.chat.documents.openFolder(doc.folder)
       await homePage.chat.documents.selectDocument(doc.document)
@@ -62,7 +63,7 @@ test.describe("AI Chat - Ask About Document", () => {
       await homePage.chat.verifyAssistantMessageContains(doc.expectedContent)
     })
 
-    test(`${doc.name} - upload from computer`, async ({ homePage }) => {
+    test(`${doc.name} - upload from computer`, { tag: [AI_CHAT, CRITICAL] }, async ({ homePage }) => {
       const filePath = path.join(__dirname, `../../data/test-files/ask-about-document/${doc.document}`)
 
       // Verify Large files should show warning message about size/page limits
