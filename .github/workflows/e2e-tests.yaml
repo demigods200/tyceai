@@ -205,12 +205,13 @@ jobs:
           BASE_URL: ${{ env.BASE_URL }}
           API_BASE_URL: ${{ env.API_BASE_URL }}
         run: |
-          GREP_ARGS="--grep '${{ env.TEST_TAGS }}'"
           if [ -n "${{ env.TEST_TAGS_EXCLUDE }}" ]; then
-            GREP_ARGS="$GREP_ARGS --grep-invert '${{ env.TEST_TAGS_EXCLUDE }}'"
+            echo "Running with grep: ${{ env.TEST_TAGS }}, grep-invert: ${{ env.TEST_TAGS_EXCLUDE }}"
+            npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }} --grep "${{ env.TEST_TAGS }}" --grep-invert "${{ env.TEST_TAGS_EXCLUDE }}"
+          else
+            echo "Running with grep: ${{ env.TEST_TAGS }}"
+            npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }} --grep "${{ env.TEST_TAGS }}"
           fi
-          echo "Running: npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }} $GREP_ARGS"
-          npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }} $GREP_ARGS
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
