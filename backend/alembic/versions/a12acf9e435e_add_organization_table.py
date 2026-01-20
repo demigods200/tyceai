@@ -55,91 +55,17 @@ def upgrade() -> None:
     )
     op.create_index("kb_doc_org_drive_idx", "knowledge_base_document_new", ["organization_id", "drive_type"])
 
-    # NOTE: If migrating from domain-based approach, handle domain column/indexes here
-    # For fresh installs (prod), these don't exist so skip them
-    # Check if domain column exists before trying to drop
-    conn = op.get_bind()
-    inspector = sa.inspect(conn)
-    columns = [col["name"] for col in inspector.get_columns("knowledge_base_document_new")]
-
-    if "domain" in columns:
-        # Migrate existing domain data to organizations
-        # This is for dev/staging environments that had the domain column
-        op.execute(
-            """
-            INSERT INTO organization (name, domain, created_by_user_id, created_at, updated_at)
-            SELECT
-                INITCAP(SPLIT_PART(domain, '.', 1)) as name,
-                domain,
-                MIN(user_id) as created_by_user_id,
-                NOW() as created_at,
-                NOW() as updated_at
-            FROM knowledge_base_document_new
-            WHERE drive_type = 'shared' AND domain IS NOT NULL
-            GROUP BY domain
-            ON CONFLICT (domain) DO NOTHING
-        """
-        )
-
-        # Link documents to organizations
-        op.execute(
-            """
-            UPDATE knowledge_base_document_new kb
-            SET organization_id = o.id
-            FROM organization o
-            WHERE kb.drive_type = 'shared'
-            AND kb.domain IS NOT NULL
-            AND LOWER(kb.domain) = LOWER(o.domain)
-        """
-        )
-
-        # Drop old domain-related indexes and column
-        op.drop_index("kb_doc_domain_drive_idx", table_name="knowledge_base_document_new", if_exists=True)
-        op.drop_index("kb_doc_domain_lower_idx", table_name="knowledge_base_document_new", if_exists=True)
-        op.drop_index("ix_knowledge_base_document_new_domain", table_name="knowledge_base_document_new", if_exists=True)
-        op.drop_column("knowledge_base_document_new", "domain")
-
 
 def downgrade() -> None:
     """Downgrade schema."""
-    # Check if we need to restore domain column
-    conn = op.get_bind()
-    inspector = sa.inspect(conn)
-    columns = [col["name"] for col in inspector.get_columns("knowledge_base_document_new")]
-
-    # Only recreate domain column if it existed before (for dev/staging rollback)
-    if "organization_id" in columns:
-        # Add back domain column
-        op.add_column("knowledge_base_document_new", sa.Column("domain", sa.Text(), nullable=True))
-
-        # Migrate data back from organizations to domain
-        op.execute(
-            """
-            UPDATE knowledge_base_document_new kb
-            SET domain = o.domain
-            FROM organization o
-            WHERE kb.organization_id = o.id
-        """
-        )
-
-        # Recreate domain indexes
-        op.create_index("ix_knowledge_base_document_new_domain", "knowledge_base_document_new", ["domain"])
-        op.create_index("kb_doc_domain_drive_idx", "knowledge_base_document_new", ["domain", "drive_type"])
-        op.create_index(
-            "kb_doc_domain_lower_idx",
-            "knowledge_base_document_new",
-            [sa.text("lower(domain)")],
-            postgresql_where=sa.text("domain IS NOT NULL"),
-        )
-
-    # Drop organization-based index
+    # Drop organization-based indexes
     op.drop_index("kb_doc_org_drive_idx", table_name="knowledge_base_document_new", if_exists=True)
-
-    # Drop organization_id foreign key and column
-    op.drop_constraint("fk_kb_doc_organization", "knowledge_base_document_new", type_="foreignkey")
     op.drop_index(
         "ix_knowledge_base_document_new_organization_id", table_name="knowledge_base_document_new", if_exists=True
     )
+
+    # Drop organization_id foreign key and column
+    op.drop_constraint("fk_kb_doc_organization", "knowledge_base_document_new", type_="foreignkey")
     op.drop_column("knowledge_base_document_new", "organization_id")
 
     # Drop organization table
