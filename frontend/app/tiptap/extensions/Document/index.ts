@@ -18,6 +18,7 @@ declare module "@tiptap/core" {
 }
 
 const CustomDocument = Document.extend({
+  marks: "insertion deletion modification",
   addCommands() {
     return {
       setTextStyleAndAttr(attrs) {
