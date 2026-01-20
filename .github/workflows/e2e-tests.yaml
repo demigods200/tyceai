@@ -47,7 +47,9 @@ on:
         default: ""
 
   pull_request:
-    types: [ready_for_review, labeled, synchronize]
+    types: [opened, labeled, synchronize]
+    branches:
+      - main  # Target branch (PR merging into main)
 
   push:
     branches:
@@ -75,12 +77,12 @@ jobs:
   e2e-tests:
     name: Run E2E Tests
     needs: [wait-for-deployment]
-    # Run if: manual trigger OR wait-for-deployment succeeded OR PR with e2e-tests label
+    # Run if: manual trigger OR wait-for-deployment succeeded OR PR (dev -> main) with e2e-tests label
     if: |
       always() && (
         github.event_name == 'workflow_dispatch' ||
         needs.wait-for-deployment.result == 'success' ||
-        (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'e2e-tests') || contains(github.event.pull_request.labels.*.name, 'e2e-tests-with-ai-chat')))
+        (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'dev' && (contains(github.event.pull_request.labels.*.name, 'e2e-tests') || contains(github.event.pull_request.labels.*.name, 'e2e-tests-with-ai-chat')))
       )
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.runner || 'test' }}
     timeout-minutes: 25
