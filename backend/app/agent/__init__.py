@@ -7,7 +7,7 @@ from pydantic_ai import Agent, RunContext
 from app.agent.context import Dependencies
 from app.agent.model import get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
-from app.agent.tools import get_document_toolset, get_search_toolset
+from app.agent.tools import get_document_toolset, get_knowledge_base_toolset, get_search_toolset
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
@@ -56,7 +56,11 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         </formatting_rules>
 
         <tool_selection_and_planning>
-            - You have 2 tools: 'edit_document_tool' aka 'Generate' (for Generate/Edit actions) and 'search_tool' aka 'Search' (for Documents search).
+            - You have 4 tools:
+              1. 'edit_document_tool' aka 'Generate' (for Generate/Edit actions)
+              2. 'search_tool' aka 'Search' (for semantic/keyword Documents search)
+              3. 'list_tool' (for browsing folders and discovering documents by metadata)
+              4. 'read_tool' (for reading specific pages from a document)
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
@@ -115,6 +119,48 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             SOW Services: This section describes the implementation services [3](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1?name=SOW%20Document%20-%20Signed.pdf&chunk=2).
             </citation_example>
         </search_tool>
+
+        <list_tool>
+            - Use this tool to browse and enumerate files/folders in the knowledge base by metadata (name, extension, path, modified date).
+            - This tool returns document IDs that you can use with 'read_tool' to read the actual content.
+
+            ## When to use list_tool (instead of search_tool):
+            - User wants to see what exists in a folder or the whole tree
+            - User asks to open/inspect a specific file by name but the path is unknown
+            - User needs the newest/latest file (e.g., most recent minutes)
+            - User needs all files of a given type/extension (PDFs, PNGs, .xlsx)
+            - Target is likely binary (slides/images/spreadsheets) where content search is unreliable
+            - You need to confirm existence of a file and retrieve its document_id
+
+            ## Typical flow:
+            1. Call list_tool(path="documents/", depth=0) to browse a folder
+            2. Find the document_id from the results
+            3. Call read_tool(document_id="...", pages=[1, 2, 3]) to read specific pages
+
+            ## Parameters:
+            - path: Folder path to enumerate, e.g., "documents/" or "documents/HR/policies/"
+            - depth: 0 = recursive (full subtree), >0 = limit recursion levels
+        </list_tool>
+
+        <read_tool>
+            - Use this tool to read specific pages or entire documents from the knowledge base.
+            - Content is returned as markdown text that was extracted during document ingestion.
+            - Use this ONLY after getting a document_id from list_tool.
+
+            ## When to use read_tool:
+            - User wants to see the exact content of a specific document
+            - User asks to read specific pages of a document
+            - You need the full text of a document (not just search snippets)
+
+            ## Parameters:
+            - document_id: UUID of the document (obtained from list_tool)
+            - pages: Optional list of 1-indexed page numbers, e.g., [1, 3, 5]. If omitted, returns all pages.
+
+            ## Example flows:
+            - "Read page 5 of the contract" -> read_tool(document_id="...", pages=[5])
+            - "Read the entire document" -> read_tool(document_id="...")
+            - "Read pages 1-3" -> read_tool(document_id="...", pages=[1, 2, 3])
+        </read_tool>
 
         <edit_document_tool>
             ## Your Role
@@ -177,7 +223,7 @@ def get_agent(model_name: str) -> Agent[Dependencies, str]:
         model_name,
         deps_type=Dependencies,
         instructions=[base_instructions],
-        toolsets=[get_search_toolset(model_name), get_document_toolset(model_name)],
+        toolsets=[get_search_toolset(model_name), get_document_toolset(model_name), get_knowledge_base_toolset(model_name)],
         model_settings=model_settings,
         history_processors=[fix_tool_calls],
     )

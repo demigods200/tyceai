@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field
 
 from app.models.chat import Message
 from app.models.tiptap.node import Document
@@ -121,24 +121,85 @@ def create_batch_extraction_model(batch_size: int) -> type[BaseModel]:
 
 
 class TocEntry(BaseModel):
-    """A high-level section in the document's table of contents. Sections should span multiple chunks."""
+    """A section in the document's table of contents."""
 
-    title: str = Field(
-        description="Section or chapter title - use broad, descriptive titles that group related content"
-    )
+    title: str = Field(description="Section title")
     start_chunk: int = Field(
-        description="The chunk index (0-indexed) where this section begins. The first section must start at chunk 0."
+        description="Chunk index (0-indexed) where section begins. First entry must start at chunk 0."
     )
     level: int = Field(
-        description="Hierarchy level: 1 for main sections, 2 for subsections. "
-        "Only use level 2+ for genuinely distinct subtopics, not for every chunk."
+        ge=1,
+        le=3,
+        description=(
+            "Hierarchy level:\n"
+            "- 1-2: Structural sections (chapters, major document parts)\n"
+            "- 3: Semantic breakdown within structural sections\n"
+            "Constraint: Leaf sections (lowest level in branch) must span ≤10 chunks. "
+            "If a section spans >10 chunks, subdivide it."
+        ),
     )
 
 
 class TableOfContentsResponse(BaseModel):
-    """Concise table of contents with high-level sections that span multiple chunks."""
+    """Hierarchical table of contents covering all document chunks."""
 
     entries: list[TocEntry] = Field(
-        description="Major sections only - aim for 3-10 top-level sections depending on document complexity. "
-        "Do NOT create an entry for every chunk. Group related chunks under broader section titles."
+        description="ToC entries. Must cover all chunks with no gaps >10 chunks at leaf level."
     )
+
+
+def format_toc_for_llm(toc_entries: list[dict], total_pages: int) -> str:
+    """Convert ToC JSON from database to markdown format for LLM context.
+
+    Args:
+        toc_entries: List of TocEntry dicts from database JSON
+        total_pages: Total number of pages/chunks in the document
+
+    Returns:
+        Markdown-formatted table of contents string
+
+    Example output:
+        ## Table of Contents
+        1. Introduction [1-4]
+           1.1 Background [1-2]
+           1.2 Objectives [3-4]
+        2. Methodology [5-12]
+    """
+    if not toc_entries:
+        return ""
+
+    lines = ["## Table of Contents"]
+    counters = [0, 0, 0]  # Track numbering at each level
+
+    for i, entry in enumerate(toc_entries):
+        title = entry["title"]
+        level = entry["level"]
+        start_page = entry["start_chunk"] + 1  # Convert 0-indexed to 1-indexed
+
+        # Calculate end page from next entry or total pages
+        if i + 1 < len(toc_entries):
+            end_page = toc_entries[i + 1]["start_chunk"]  # Next entry's start (0-indexed)
+        else:
+            end_page = total_pages  # Last entry goes to end
+
+        # Update counters for numbering
+        counters[level - 1] += 1
+        # Reset lower level counters
+        for j in range(level, 3):
+            counters[j] = 0
+
+        # Build section number (e.g., "1", "1.1", "1.1.1")
+        section_num = ".".join(str(counters[j]) for j in range(level))
+
+        # Build indentation (3 spaces per level after first)
+        indent = "   " * (level - 1)
+
+        # Format page range
+        if start_page == end_page:
+            page_range = f"[{start_page}]"
+        else:
+            page_range = f"[{start_page}-{end_page}]"
+
+        lines.append(f"{indent}{section_num}. {title} {page_range}")
+
+    return "\n".join(lines)

@@ -14,14 +14,15 @@ from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from app.agent.tools.edit_document import edit_document_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
-from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
+from app.db.models import Chat, Chunk, KnowledgeBaseDocumentNew, Message, Prompt
+from app.models.document import format_toc_for_llm
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import Attachment, UserMessage
 from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
@@ -245,14 +246,25 @@ class ChatService:
             return None
 
         if document.is_long_document:
+            toc_text = ""
+            if document.table_of_contents:
+                async with AsyncSessionLocal() as session:
+                    total_pages_result = await session.execute(
+                        select(func.count()).where(Chunk.knowledge_base_document_id == document.id)
+                    )
+                    total_pages = total_pages_result.scalar() or 0
+                if total_pages > 0:
+                    toc_text = format_toc_for_llm(document.table_of_contents, total_pages)
+
             if not search_results:
                 logger.warning(f"No search results when processing long document {document.id}")
+                toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
                 return dedent(
                     f"""
                     <{parent_tag}>
                         <document_id>{document.id}</document_id>
                         <name>{Path(document.virtual_path).name}</name>
-                        <summary>{document.summary or ""}</summary>
+                        <summary>{document.summary or ""}</summary>{toc_section}
                         <note>Document could not be read because of an error associated with a long document</note>
                     </{parent_tag}>
                     """
@@ -278,12 +290,13 @@ class ChatService:
 
                 # For non-PDFs or if PDF extraction failed, return XML with summary + chunks
                 chunks_text = "\n".join(search_doc.chunks)
+                toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
                 return dedent(
                     f"""
                     <{parent_tag}>
                         <document_id>{document.id}</document_id>
                         <name>{Path(document.virtual_path).name}</name>
-                        <summary>{search_doc.summary or document.summary or ""}</summary>
+                        <summary>{search_doc.summary or document.summary or ""}</summary>{toc_section}
                         <relevant_chunks>
                             {chunks_text}
                         </relevant_chunks>

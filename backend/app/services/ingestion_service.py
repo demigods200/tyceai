@@ -634,7 +634,7 @@ class IngestionService:
 
         prompt = dedent(
             f"""
-            Analyze these {total_chunks} chunk contexts and create a table of contents.
+            Analyze these {total_chunks} chunk contexts and create a hierarchical table of contents.
 
             <chunk_contexts>
             {contexts_text}
