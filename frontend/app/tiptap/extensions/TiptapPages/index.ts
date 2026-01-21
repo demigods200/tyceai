@@ -248,7 +248,7 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
       width: ${convertCmToPixels(pageWidth)}px;
       margin: 50px auto;
       background-color: #fff;
-      border: 1px solid #e5e5e5;
+      border: 1px solid #c8c8c8;
       padding: 0px ${convertCmToPixels(marginRight, 96)}px 0px ${convertCmToPixels(marginLeft, 96)}px;
     }
 
@@ -278,8 +278,8 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
     }
 
     ${uniqueClassSelector} .tiptap-pagination-gap {
-      border-top: 1px solid #e5e5e5;
-      border-bottom: 1px solid #e5e5e5;
+      border-top: 1px solid #c8c8c8;
+      border-bottom: 1px solid #c8c8c8;
     }
 
     ${uniqueClassSelector} .tiptap-page-footer::after {
