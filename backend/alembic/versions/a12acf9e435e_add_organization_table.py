@@ -34,8 +34,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["created_by"], ["user.id"]),
     )
 
-    # Create indexes for organization
-    op.create_index("ix_organization_domain", "organization", ["domain"], unique=True)
+    # Create case-insensitive unique index for organization domain
     op.create_index("ix_organization_domain_lower", "organization", [sa.text("lower(domain)")], unique=True)
 
     # Add organization_id column to knowledge_base_document_new
@@ -64,5 +63,4 @@ def downgrade() -> None:
 
     # Drop organization table
     op.drop_index("ix_organization_domain_lower", table_name="organization")
-    op.drop_index("ix_organization_domain", table_name="organization")
     op.drop_table("organization")

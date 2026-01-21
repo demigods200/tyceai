@@ -102,7 +102,7 @@ class Organization(Base):
 
     # Organization details
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    domain: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
+    domain: Mapped[str] = mapped_column(Text, nullable=False)
 
     # Audit
     created_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"), nullable=False)
