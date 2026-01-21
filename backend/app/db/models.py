@@ -160,7 +160,6 @@ class KnowledgeBaseDocumentNew(Base):
         Enum(DriveType),
         nullable=False,
         default=DriveType.personal,
-        index=True,
     )
     organization_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("organization.id", ondelete="CASCADE"),
@@ -175,15 +174,13 @@ class KnowledgeBaseDocumentNew(Base):
     __table_args__ = (
         # Index for efficient folder listing queries
         Index("kb_doc_user_folder_query_idx", "user_id", "virtual_path"),
+        Index("kb_doc_org_folder_query_idx", "organization_id", "virtual_path"),
         # Index for prefix search
         Index(
             "kb_doc_path_prefix_idx",
             "virtual_path",
             postgresql_ops={"virtual_path": "text_pattern_ops"},
         ),
-        # Composite indexes for drive type queries
-        Index("kb_doc_user_drive_idx", "user_id", "drive_type"),
-        Index("kb_doc_org_drive_idx", "organization_id", "drive_type"),
     )
 
 

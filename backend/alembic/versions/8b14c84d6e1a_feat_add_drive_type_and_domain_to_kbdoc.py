@@ -32,19 +32,9 @@ def upgrade() -> None:
         ),
     )
 
-    # Create indexes
-    op.create_index(
-        op.f("ix_knowledge_base_document_new_drive_type"), "knowledge_base_document_new", ["drive_type"], unique=False
-    )
-    op.create_index("kb_doc_user_drive_idx", "knowledge_base_document_new", ["user_id", "drive_type"], unique=False)
-
 
 def downgrade() -> None:
     """Downgrade schema."""
-    # Drop indexes
-    op.drop_index("kb_doc_user_drive_idx", table_name="knowledge_base_document_new")
-    op.drop_index(op.f("ix_knowledge_base_document_new_drive_type"), table_name="knowledge_base_document_new")
-
     # Drop columns
     op.drop_column("knowledge_base_document_new", "drive_type")
 

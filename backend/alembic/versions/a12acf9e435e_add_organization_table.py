@@ -49,20 +49,14 @@ def upgrade() -> None:
         ondelete="CASCADE",
     )
 
-    # Create indexes for organization_id
-    op.create_index(
-        "ix_knowledge_base_document_new_organization_id", "knowledge_base_document_new", ["organization_id"]
-    )
-    op.create_index("kb_doc_org_drive_idx", "knowledge_base_document_new", ["organization_id", "drive_type"])
+    # Create composite index for organization folder queries (mirrors user pattern)
+    op.create_index("kb_doc_org_folder_query_idx", "knowledge_base_document_new", ["organization_id", "virtual_path"])
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    # Drop organization-based indexes
-    op.drop_index("kb_doc_org_drive_idx", table_name="knowledge_base_document_new", if_exists=True)
-    op.drop_index(
-        "ix_knowledge_base_document_new_organization_id", table_name="knowledge_base_document_new", if_exists=True
-    )
+    # Drop organization-based index
+    op.drop_index("kb_doc_org_folder_query_idx", table_name="knowledge_base_document_new", if_exists=True)
 
     # Drop organization_id foreign key and column
     op.drop_constraint("fk_kb_doc_organization", "knowledge_base_document_new", type_="foreignkey")
