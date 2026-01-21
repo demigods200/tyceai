@@ -36,7 +36,7 @@ from app.models.knowledge_base_document import (
 )
 from app.models.s3 import Document, S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.utils.email import extract_domain, validate_team_drive_access
+from app.utils.email import validate_team_drive_access
 from app.utils.s3 import bucket
 from app.utils.users import DBUser
 
@@ -371,9 +371,6 @@ async def list_documents(
                 status_code=400, detail=f"Invalid drive_type: {drive_type}. Must be 'personal' or 'shared'"
             )
 
-    # Extract user domain
-    user_domain = extract_domain(current_user.email) if current_user.email else None
-
     # Default to most recent first (updated_at DESC) if no sort_by specified
     if sort_by is None:
         sort_by = ListDocumentsSortBy.UPDATED_AT
@@ -388,7 +385,6 @@ async def list_documents(
         include_pending=include_pending,
         query=query,
         drive_type=drive_type_enum,
-        user_domain=user_domain,
         user_email=current_user.email,
         path=path,
         depth=depth,

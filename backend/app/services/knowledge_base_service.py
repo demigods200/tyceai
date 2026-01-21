@@ -1085,7 +1085,6 @@ class KnowledgeBaseService:
         depth: int | None = 1,
         cursor: str | None = None,
         drive_type: DriveType | None = None,
-        user_domain: str | None = None,
         user_email: str | None = None,
     ) -> tuple[list[FileResponse], bool]:
         """Lists documents for a user with sorting, ordering, and limiting.
@@ -1104,55 +1103,15 @@ class KnowledgeBaseService:
             )
         elif drive_type == DriveType.shared:
             # Shared Drives: shared drives in user's organization
-            if user_email:
-                user_org = await self.get_or_create_organization(session, user_id, user_email)
-                if user_org:
-                    conditions.append(
-                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
-                        & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
-                    )
-                else:
-                    # User has no org (public email), return empty
-                    return [], False
-            elif user_domain:
-                # Fallback to domain-based lookup if user_email not provided (for backwards compatibility)
-                org = await session.scalar(
-                    select(Organization).where(func.lower(Organization.domain) == user_domain.lower())
+            user_org = await self.get_or_create_organization(session, user_id, user_email)
+            if user_org:
+                conditions.append(
+                    (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
+                    & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
                 )
-                if org:
-                    conditions.append(
-                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
-                        & (KnowledgeBaseDocumentNew.organization_id == org.id)
-                    )
-                else:
-                    return [], False
             else:
-                # No user_email or user_domain, return empty
+                # User has no org (public email domain), return empty
                 return [], False
-        else:
-            # Default: show all accessible (for search, etc.)
-            conditions.append(
-                (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
-                & (KnowledgeBaseDocumentNew.user_id == user_id)
-            )
-            # Shared drives in user's organization
-            if user_email:
-                user_org = await self.get_or_create_organization(session, user_id, user_email)
-                if user_org:
-                    conditions.append(
-                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
-                        & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
-                    )
-            elif user_domain:
-                # Fallback to domain-based lookup
-                org = await session.scalar(
-                    select(Organization).where(func.lower(Organization.domain) == user_domain.lower())
-                )
-                if org:
-                    conditions.append(
-                        (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
-                        & (KnowledgeBaseDocumentNew.organization_id == org.id)
-                    )
 
         stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
