@@ -399,7 +399,7 @@ class KnowledgeBaseService:
 
         # Determine drive_type and organization from path
         organization_id = None
-        if virtual_path.startswith("team-drives/"):
+        if virtual_path.startswith("shared-drives/"):
             drive_type = DriveType.shared
             # Get or create organization
             org = await self.get_or_create_organization(session, user_id, user_email or "")
@@ -545,11 +545,11 @@ class KnowledgeBaseService:
                 NULL,
                 NULL,
                 CASE
-                    WHEN p.virtual_path LIKE 'team-drives%' THEN 'shared'::drivetype
+                    WHEN p.virtual_path LIKE 'shared-drives%' THEN 'shared'::drivetype
                     ELSE 'personal'::drivetype
                 END,
                 CASE
-                    WHEN p.virtual_path LIKE 'team-drives%' THEN :organization_id
+                    WHEN p.virtual_path LIKE 'shared-drives%' THEN :organization_id
                     ELSE NULL
                 END,
                 now(),
@@ -572,11 +572,11 @@ class KnowledgeBaseService:
         paths_to_create = all_ancestor_dirs(folders)
 
         async with get_db_session() as session:
-            # Check if any team-drives paths exist, get or create organization once
-            has_team_drives = any(path.startswith("team-drives") for path in paths_to_create)
+            # Check if any shared-drives paths exist, get or create organization once
+            has_shared_drives = any(path.startswith("shared-drives") for path in paths_to_create)
             organization_id = None
 
-            if has_team_drives and user_email:
+            if has_shared_drives and user_email:
                 org = await self.get_or_create_organization(session, user_id, user_email)
                 organization_id = org.id if org else None
 
@@ -591,8 +591,8 @@ class KnowledgeBaseService:
         self, session: AsyncSession, user_id: UUID, target_path: str, user_email: str | None = None
     ) -> None:
         """Create all folders in the path recursively, including the target folder."""
-        # Check if path is under documents or team-drives
-        is_team_drive = target_path.startswith("team-drives/")
+        # Check if path is under documents or shared-drives
+        is_shared_drive = target_path.startswith("shared-drives/")
         is_documents = (
             target_path.startswith(S3Folder.DOCUMENTS.value)
             or target_path == S3Folder.DOCUMENTS.value
@@ -610,10 +610,10 @@ class KnowledgeBaseService:
 
         path_obj = Path(target_path.rstrip("/"))
 
-        # Safety check: ensure the path is actually under documents or team-drives folder
-        if not (is_team_drive or path_obj.is_relative_to(S3Folder.DOCUMENTS.value)):
+        # Safety check: ensure the path is actually under documents or shared-drives folder
+        if not (is_shared_drive or path_obj.is_relative_to(S3Folder.DOCUMENTS.value)):
             raise HTTPException(
-                status_code=400, detail=f"Path '{target_path}' is not within the documents or team-drives folder"
+                status_code=400, detail=f"Path '{target_path}' is not within the documents or shared-drives folder"
             )
 
         folders_to_create = []
@@ -621,7 +621,7 @@ class KnowledgeBaseService:
         iterations = 0
 
         # Build list of all folder paths that need to exist
-        root_path = Path("team-drives") if is_team_drive else Path(S3Folder.DOCUMENTS.value)
+        root_path = Path("shared-drives") if is_shared_drive else Path(S3Folder.DOCUMENTS.value)
         current_path = path_obj
         while current_path != root_path:
             iterations += 1
@@ -654,7 +654,7 @@ class KnowledgeBaseService:
 
         # Determine drive_type and organization from path
         organization_id = None
-        if virtual_path.startswith("team-drives/"):
+        if virtual_path.startswith("shared-drives/"):
             drive_type = DriveType.shared
             # Get or create organization
             org = await self.get_or_create_organization(session, user_id, user_email or "")

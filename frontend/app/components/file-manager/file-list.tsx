@@ -41,11 +41,11 @@ function FileList() {
   // Memoize path to prevent unnecessary re-renders and effect triggers
   const path = useMemo(() => {
     const pathParts = decodeURI(pathname).split("/").filter(Boolean)
-    // Check if this is a team-drives path
-    const isTeamDrive = pathParts[0] === "files" && pathParts[1] === "team-drives"
+    // Check if this is a shared-drives path
+    const isSharedDrive = pathParts[0] === "files" && pathParts[1] === "shared-drives"
 
-    if (isTeamDrive) {
-      // For team-drives: ["files", "team-drives", "folder1", ...] -> ["team-drives", "folder1", ...]
+    if (isSharedDrive) {
+      // For shared-drives: ["files", "shared-drives", "folder1", ...] -> ["shared-drives", "folder1", ...]
       return pathParts.slice(1)
     } else {
       // For documents: ["files", "folder1", ...] -> ["documents", "folder1", ...]

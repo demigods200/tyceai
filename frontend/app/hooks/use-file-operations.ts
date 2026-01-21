@@ -29,12 +29,12 @@ export function useFileOperations(path: string[], query: string = "") {
     if (name.includes("/") || name.includes("\\")) {
       throw new Error(`Folder name cannot contain "/" or "\\"`)
     }
-    const isTeamDrive = path[0] === "team-drives"
-    const rootPath = isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS
+    const isSharedDrive = path[0] === "shared-drives"
+    const rootPath = isSharedDrive ? "shared-drives" : S3Folder.DOCUMENTS
     let fullPath = query ? [rootPath, name].join("/") : [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
     queryClient.invalidateQueries({
-      queryKey: ["files", query ? (isTeamDrive ? ["team-drives"] : ["documents"]) : path],
+      queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : path],
     })
   }
 
@@ -180,7 +180,7 @@ export function useFileOperations(path: string[], query: string = "") {
     try {
       folderCreationResponse = await createKnowledgeBaseFolderTree(uniqueFolders)
     } catch (error) {
-      // Handle folder creation errors (e.g., permission denied for team-drives)
+      // Handle folder creation errors (e.g., permission denied for shared-drives)
       if (error instanceof HTTPError) {
         try {
           const data = await error.response.json()

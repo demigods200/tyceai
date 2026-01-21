@@ -52,13 +52,13 @@ export default function FileManager() {
   const isRootLevel = pathParts.length === 1 && pathParts[0] === "files" && !viewParam
 
   // Determine drive type from path
-  const isTeamDrive = pathParts[0] === "files" && pathParts[1] === "team-drives"
+  const isSharedDrive = pathParts[0] === "files" && pathParts[1] === "shared-drives"
 
-  // Build currentPath: remove "files" and optionally "team-drives", then prepend root
+  // Build currentPath: remove "files" and optionally "shared-drives", then prepend root
   const currentPath: string[] = []
-  if (isTeamDrive) {
-    // For team-drives: ["files", "team-drives", "folder1", ...] -> ["team-drives", "folder1", ...]
-    currentPath.push("team-drives")
+  if (isSharedDrive) {
+    // For shared-drives: ["files", "shared-drives", "folder1", ...] -> ["shared-drives", "folder1", ...]
+    currentPath.push("shared-drives")
     if (pathParts.length > 2) {
       currentPath.push(...pathParts.slice(2))
     }
@@ -154,14 +154,14 @@ export default function FileManager() {
             setPath={(path) => {
               if (path.length > 1) {
                 const pathStr = path.slice(1).join("/")
-                if (path[0] === "team-drives") {
-                  navigate("/files/team-drives/" + pathStr)
+                if (path[0] === "shared-drives") {
+                  navigate("/files/shared-drives/" + pathStr)
                 } else {
                   navigate("/files/" + pathStr)
                 }
               } else {
-                if (path[0] === "team-drives") {
-                  navigate("/files/team-drives")
+                if (path[0] === "shared-drives") {
+                  navigate("/files/shared-drives")
                 } else {
                   navigate("/files")
                 }
@@ -318,13 +318,13 @@ export default function FileManager() {
               const filesToImport = files.map((file) => ({
                 file_id: file.id,
                 file_name: file.name,
-                file_path: query ? (isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS) : currentPath.join("/"),
+                file_path: query ? (isSharedDrive ? "shared-drives" : S3Folder.DOCUMENTS) : currentPath.join("/"),
                 mime_type: file.mimeType,
               }))
               await apiClient.post("google/files/import", { json: filesToImport })
               await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
               await queryClient.invalidateQueries({
-                queryKey: ["files", query ? (isTeamDrive ? ["team-drives"] : ["documents"]) : currentPath],
+                queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : currentPath],
               })
             }}
           />
@@ -394,7 +394,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
     onDrop?.(targetPathArray.join("/"))
   }
 
-  const rootLabel = path[0] === "team-drives" ? "Shared Drives" : "My Documents"
+  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "My Documents"
 
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">

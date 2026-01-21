@@ -69,16 +69,16 @@ export function useFileList({
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
       try {
         const fullPath = path.join("/")
-        const isTeamDrive = fullPath.startsWith("team-drives")
+        const isSharedDrive = fullPath.startsWith("shared-drives")
         const searchParams: Record<string, string | number | boolean> = {
-          path: !query ? fullPath : isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS,
+          path: !query ? fullPath : isSharedDrive ? "shared-drives" : S3Folder.DOCUMENTS,
           include_folders: true,
           query: query || "",
           depth: !query ? 1 : 0,
           limit: 100,
           sort_by: "updated_at",
           order: "desc",
-          drive_type: isTeamDrive ? "shared" : "personal",
+          drive_type: isSharedDrive ? "shared" : "personal",
         }
 
         if (pageParam) {

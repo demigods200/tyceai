@@ -254,19 +254,19 @@ def is_public_email_domain(email: str | None) -> bool:
 
 def validate_team_drive_access(email: str | None, path: str) -> None:
     """
-    Validate that a user can upload to shared drives (team-drives).
-    Raises HTTPException if user has public email domain and is trying to access team-drives.
+    Validate that a user can upload to shared drives (shared-drives).
+    Raises HTTPException if user has public email domain and is trying to access shared-drives.
 
     Args:
         email: User's email address
         path: The path being accessed
 
     Raises:
-        HTTPException: 403 if user with public domain tries to access team-drives
+        HTTPException: 403 if user with public domain tries to access shared-drives
     """
     from fastapi import HTTPException
 
-    if path.startswith("team-drives") and is_public_email_domain(email):
+    if path.startswith("shared-drives") and is_public_email_domain(email):
         raise HTTPException(
             status_code=403,
             detail="Users with public email domains cannot upload to shared drives. Please use a company email address.",
