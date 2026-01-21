@@ -379,7 +379,7 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
   updateMinHeight(view.dom)
 }
 
-function createPaginationDecorations({ storage }: { storage: PagesStorage }): Decoration[] {
+function createPaginationDecorations({ view: _, storage }: { view: EditorView; storage: PagesStorage }): Decoration[] {
   return [
     Decoration.widget(
       0,
@@ -764,6 +764,7 @@ const Pages = Extension.create<PagesOptions, PagesStorage>({
         state: {
           init() {
             const decorations = createPaginationDecorations({
+              view: editor.view,
               storage,
             })
             return DecorationSet.create(editor.state.doc, decorations)
@@ -779,6 +780,7 @@ const Pages = Extension.create<PagesOptions, PagesStorage>({
 
             if (requiredPages !== currentPages || hasPageRelatedMetadata(transaction)) {
               const decorations = createPaginationDecorations({
+                view: editor.view,
                 storage,
               })
               return DecorationSet.create(transaction.doc, [...decorations])

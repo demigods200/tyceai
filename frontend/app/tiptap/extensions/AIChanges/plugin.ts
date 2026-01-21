@@ -17,7 +17,7 @@ function createDecoration(view: EditorView, range: Range) {
       container.className =
         "hover-actions z-100 absolute bg-transparent rounded-md text-xs flex gap-1 py-2 font-inter animate-in slide-in-from-top-20 fade-in ease-out"
       container.style.top = `${rect.top - editorRect.top + rect.height}px`
-      container.style.left = `${editorRect.width - rect.left - editorRect.left}px`
+      container.style.left = `${rect.left}px`
       const btnClass = "tracking-tight text-xs px-2 h-6 rounded-lg"
 
       const accept = document.createElement("button")
