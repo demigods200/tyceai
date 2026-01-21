@@ -19,11 +19,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew
+from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew, Organization
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
     FileResponse,
+    KBVirtualPath,
     KnowledgeBaseDocumentResponse,
     ListDocumentsSortBy,
     OrderDirection,
@@ -32,6 +33,7 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
 from app.utils.documents import all_ancestor_dirs
+from app.utils.email import extract_domain, is_public_email_domain
 from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
@@ -69,6 +71,82 @@ class KnowledgeBaseService:
         self.cohere_client = cohere.ClientV2(settings.COHERE_API_KEY)
         self.final_doc_limit = final_doc_limit
 
+    async def get_or_create_organization(
+        self, session: AsyncSession, user_id: UUID, user_email: str
+    ) -> Organization | None:
+        """
+        Get or auto-create organization for user's domain.
+        Uses atomic INSERT ... ON CONFLICT to handle concurrent requests safely.
+
+        Returns None (no org created) if:
+        - User has public email domain (gmail.com, outlook.com, etc.)
+        - User has invalid/missing email
+        """
+        # BLOCK: Don't create org for public email domains
+        if is_public_email_domain(user_email):
+            logger.info(f"Skipping org creation for public email domain: {user_email}")
+            return None
+
+        domain = extract_domain(user_email)
+        if not domain:
+            logger.info(f"Skipping org creation for invalid email: {user_email}")
+            return None
+
+        # Use INSERT ... ON CONFLICT to atomically get-or-create
+        # This prevents race conditions when multiple users from the same domain make concurrent requests
+        stmt = insert(Organization).values(
+            name=domain.split(".")[0].title(),
+            domain=domain,
+            created_by=user_id,
+        )
+
+        # On conflict (domain already exists), do nothing and return the existing row
+        stmt = stmt.on_conflict_do_nothing(index_elements=["domain"]).returning(  # Unique constraint on domain column
+            Organization
+        )
+
+        result = await session.execute(stmt)
+        org = result.scalar_one_or_none()
+
+        if org:
+            logger.info(f"Created new organization for domain: {domain}")
+            return org
+
+        # If insert returned nothing, organization already exists - fetch it
+        org = await session.scalar(select(Organization).where(func.lower(Organization.domain) == domain.lower()))
+
+        if org:
+            logger.debug(f"Found existing organization for domain: {domain}")
+
+        return org
+
+    async def _build_access_condition(
+        self, session: AsyncSession, user_id: UUID, user_email: str | None = None
+    ) -> ColumnElement[bool]:
+        """
+        Build a SQLAlchemy condition that allows access to:
+        - Personal drive documents owned by the user
+        - Shared drive documents in the user's organization
+
+        Returns a condition that can be used in WHERE clauses.
+        """
+        conditions = [
+            # Personal documents owned by user (organization_id IS NULL)
+            (KnowledgeBaseDocumentNew.organization_id.is_(None))
+            & (KnowledgeBaseDocumentNew.user_id == user_id)
+        ]
+
+        # Add shared drive access if user has an organization
+        if user_email:
+            user_org = await self.get_or_create_organization(session, user_id, user_email)
+            if user_org:
+                conditions.append(
+                    # Shared documents in user's organization (organization_id IS NOT NULL)
+                    (KnowledgeBaseDocumentNew.organization_id == user_org.id)
+                )
+
+        return or_(*conditions) if len(conditions) > 1 else conditions[0]
+
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
         dot_extension = Path(filename).suffix.lower()
@@ -83,6 +161,7 @@ class KnowledgeBaseService:
         folder_path: str,
         file: UploadFile,
         create_folders: bool = True,
+        user_email: str | None = None,
     ) -> Document:
         """Upload to S3 first, then write DB metadata, then schedule ingestion."""
 
@@ -137,7 +216,7 @@ class KnowledgeBaseService:
             try:
                 async with get_db_session() as session:
                     if create_folders:
-                        await self._create_folders_recursive(session, user_id, folder_path)
+                        await self._create_folders_recursive(session, user_id, folder_path, user_email)
 
                     document = await self._save_document(
                         session=session,
@@ -146,6 +225,7 @@ class KnowledgeBaseService:
                         virtual_path=virtual_path,
                         original_file_key=original_file_key,
                         file_size=file_size,
+                        user_email=user_email,
                     )
                     # Ensure returned key matches what we uploaded
                     document.key = s3_key
@@ -213,6 +293,7 @@ class KnowledgeBaseService:
         user_id: UUID,
         document_id: str,
         virtual_path: str,
+        user_email: str | None = None,
     ) -> Document:
         """Create a document entry in the database for a file that was uploaded directly to S3."""
 
@@ -265,6 +346,7 @@ class KnowledgeBaseService:
                     virtual_path=virtual_path,
                     original_file_key=original_file_key,
                     file_size=file_size,
+                    user_email=user_email,
                 )
                 logger.info(f"Created document from S3: {document_id}, {virtual_path}")
                 # Ensure returned key matches what we uploaded
@@ -311,9 +393,18 @@ class KnowledgeBaseService:
         virtual_path: str,
         original_file_key: str | None = None,
         file_size: int | None = None,
+        user_email: str | None = None,
     ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         s3_key = self.get_document_s3_key(document_id, virtual_path)
+
+        # Determine organization from path (NULL = personal, NOT NULL = shared)
+        organization_id = None
+        if virtual_path.startswith("shared-drives/"):
+            # Get or create organization for shared drive
+            org = await self.get_or_create_organization(session, user_id, user_email or "")
+            organization_id = org.id if org else None
+
         document_stmt = insert(KnowledgeBaseDocumentNew).values(
             id=document_id,
             user_id=user_id,
@@ -322,6 +413,7 @@ class KnowledgeBaseService:
             original_file_key=original_file_key,
             ingestion_status=IngestionStatus.pending,
             file_size=file_size,
+            organization_id=organization_id,
         )
 
         document_stmt = document_stmt.on_conflict_do_update(
@@ -332,6 +424,7 @@ class KnowledgeBaseService:
                 ingestion_status=IngestionStatus.pending,
                 updated_at=datetime.now(),
                 file_size=document_stmt.excluded.file_size,
+                organization_id=document_stmt.excluded.organization_id,
             ),
         ).returning(KnowledgeBaseDocumentNew.id)
 
@@ -361,12 +454,15 @@ class KnowledgeBaseService:
         except Exception as status_update_error:
             logger.error(f"Failed to update document status to failed: {status_update_error}")
 
-    async def delete_document(self, session: AsyncSession, user_id: UUID, document_ids: list[str]) -> list[str]:
+    async def delete_document(
+        self, session: AsyncSession, user_id: UUID, document_ids: list[str], user_email: str | None = None
+    ) -> list[str]:
         """Delete a document or folder from the knowledge base tables by document_id."""
         try:
+            access_condition = await self._build_access_condition(session, user_id, user_email)
             query = (
                 delete(KnowledgeBaseDocumentNew)
-                .where(KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id.in_(document_ids))
+                .where(access_condition, KnowledgeBaseDocumentNew.id.in_(document_ids))
                 .returning(KnowledgeBaseDocumentNew)
             )
 
@@ -393,7 +489,7 @@ class KnowledgeBaseService:
                 # Find all documents in this folder
                 folder_query = (
                     delete(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.user_id == user_id, or_(*conditions))
+                    .where(access_condition, or_(*conditions))
                     .returning(KnowledgeBaseDocumentNew)
                 )
                 deleted_documents = await session.scalars(folder_query)
@@ -404,7 +500,9 @@ class KnowledgeBaseService:
             logger.error(f"Error deleting from database for document_ids {document_ids}: {e}", exc_info=True)
             raise e
 
-    async def create_folder(self, user_id: UUID, path: str, recursive: bool = False) -> tuple[str, str]:
+    async def create_folder(
+        self, user_id: UUID, path: str, recursive: bool = False, user_email: str | None = None
+    ) -> tuple[str, str]:
         # Ensure the path ends with "/" to indicate it's a folder
         if not path.endswith("/"):
             path += "/"
@@ -412,7 +510,7 @@ class KnowledgeBaseService:
         async with get_db_session() as session:
             if recursive:
                 # Create all folders in the path (including the target folder)
-                await self._create_folders_recursive(session, user_id, path)
+                await self._create_folders_recursive(session, user_id, path, user_email)
 
                 # Get the target folder ID (it was just created)
                 folder_query = select(KnowledgeBaseDocumentNew).where(
@@ -426,7 +524,7 @@ class KnowledgeBaseService:
                 else:
                     raise HTTPException(status_code=500, detail="Failed to create folder")
             else:
-                folder_id = await self._create_single_folder(session, user_id, path)
+                folder_id = await self._create_single_folder(session, user_id, path, user_email)
                 return folder_id, path
 
     def _build_bulk_folder_insert_stmt(self):
@@ -436,31 +534,75 @@ class KnowledgeBaseService:
         ),
         ins AS (
             INSERT INTO knowledge_base_document_new
-                (user_id, virtual_path, s3_key, ingestion_status, created_at, updated_at)
-            SELECT :user_id, p.virtual_path, NULL, NULL, now(), now()
+                (user_id, virtual_path, s3_key, ingestion_status, organization_id, created_at, updated_at)
+            SELECT
+                :user_id,
+                p.virtual_path,
+                NULL,
+                NULL,
+                CASE
+                    WHEN p.virtual_path LIKE 'shared-drives%' THEN CAST(:organization_id AS UUID)
+                    ELSE NULL
+                END,
+                now(),
+                now()
             FROM input_paths p
             WHERE NOT EXISTS (
                 SELECT 1
                 FROM knowledge_base_document_new k
-                WHERE k.user_id = :user_id
-                AND k.virtual_path = p.virtual_path
+                WHERE (
+                    -- For shared drives: check by organization_id + virtual_path
+                    (p.virtual_path LIKE 'shared-drives%'
+                     AND k.organization_id = CAST(:organization_id AS UUID)
+                     AND k.virtual_path = p.virtual_path)
+                    OR
+                    -- For personal drives: check by user_id + virtual_path
+                    (p.virtual_path NOT LIKE 'shared-drives%'
+                     AND k.user_id = :user_id
+                     AND k.virtual_path = p.virtual_path)
+                )
             )
             RETURNING id, virtual_path
         )
         SELECT id, virtual_path FROM ins;
         """
 
-    async def create_bulk_folders(self, user_id: UUID, folders: list[str]) -> list[CreateFolderResponse]:
+    async def create_bulk_folders(
+        self, user_id: UUID, folders: list[str], user_email: str | None = None
+    ) -> list[CreateFolderResponse]:
         paths_to_create = all_ancestor_dirs(folders)
+
         async with get_db_session() as session:
+            # Check if any shared-drives paths exist, get or create organization once
+            has_shared_drives = any(path.startswith(KBVirtualPath.SHARED_DRIVES) for path in paths_to_create)
+            organization_id = None
+
+            if has_shared_drives and user_email:
+                org = await self.get_or_create_organization(session, user_id, user_email)
+                organization_id = org.id if org else None
+
             insert_stmt = text(self._build_bulk_folder_insert_stmt())
-            result = await session.execute(insert_stmt, {"paths": paths_to_create, "user_id": user_id})
+            result = await session.execute(
+                insert_stmt, {"paths": paths_to_create, "user_id": user_id, "organization_id": organization_id}
+            )
             result = result.mappings().all()
         return [CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path) for row in result]
 
-    async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
+    async def _create_folders_recursive(
+        self, session: AsyncSession, user_id: UUID, target_path: str, user_email: str | None = None
+    ) -> None:
         """Create all folders in the path recursively, including the target folder."""
-        if not target_path or target_path == S3Folder.DOCUMENTS.value or target_path == f"{S3Folder.DOCUMENTS.value}/":
+        # Check if path is under documents or shared-drives
+        is_shared_drive = target_path.startswith("shared-drives/")
+        is_documents = (
+            target_path.startswith(S3Folder.DOCUMENTS.value)
+            or target_path == S3Folder.DOCUMENTS.value
+            or target_path == f"{S3Folder.DOCUMENTS.value}/"
+        )
+
+        if not target_path or (
+            is_documents and (target_path == S3Folder.DOCUMENTS.value or target_path == f"{S3Folder.DOCUMENTS.value}/")
+        ):
             return
 
         # Ensure target_path ends with "/" for folder
@@ -469,17 +611,20 @@ class KnowledgeBaseService:
 
         path_obj = Path(target_path.rstrip("/"))
 
-        # Safety check: ensure the path is actually under the documents folder
-        if not path_obj.is_relative_to(S3Folder.DOCUMENTS.value):
-            raise HTTPException(status_code=400, detail=f"Path '{target_path}' is not within the documents folder")
+        # Safety check: ensure the path is actually under documents or shared-drives folder
+        if not (is_shared_drive or path_obj.is_relative_to(S3Folder.DOCUMENTS.value)):
+            raise HTTPException(
+                status_code=400, detail=f"Path '{target_path}' is not within the documents or shared-drives folder"
+            )
 
         folders_to_create = []
         max_iterations = 20  # Safety limit to prevent infinite loops
         iterations = 0
 
         # Build list of all folder paths that need to exist
+        root_path = Path(KBVirtualPath.SHARED_DRIVES.value) if is_shared_drive else Path(KBVirtualPath.DOCUMENTS.value)
         current_path = path_obj
-        while current_path != Path(S3Folder.DOCUMENTS.value):
+        while current_path != root_path:
             iterations += 1
             if iterations > max_iterations:
                 raise HTTPException(
@@ -492,15 +637,35 @@ class KnowledgeBaseService:
 
         folders_to_create.reverse()
         for folder_virtual_path in folders_to_create:
-            await self._create_single_folder(session, user_id, folder_virtual_path)
+            await self._create_single_folder(session, user_id, folder_virtual_path, user_email)
 
-    async def _create_single_folder(self, session: AsyncSession, user_id: UUID, virtual_path: str) -> str:
+    async def _create_single_folder(
+        self, session: AsyncSession, user_id: UUID, virtual_path: str, user_email: str | None = None
+    ) -> str:
         """Create a single folder if it doesn't exist. Returns folder_id."""
-        existing_folder_query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.user_id == user_id,
-            KnowledgeBaseDocumentNew.virtual_path == virtual_path,
-            KnowledgeBaseDocumentNew.is_folder == True,
-        )
+        # Determine organization from path (NULL = personal, NOT NULL = shared)
+        organization_id = None
+        if virtual_path.startswith("shared-drives/"):
+            # Get or create organization for shared drive
+            org = await self.get_or_create_organization(session, user_id, user_email or "")
+            organization_id = org.id if org else None
+
+        # Build existence check based on drive type
+        if organization_id:
+            # For shared drives: check by organization_id + virtual_path
+            existing_folder_query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.organization_id == organization_id,
+                KnowledgeBaseDocumentNew.virtual_path == virtual_path,
+                KnowledgeBaseDocumentNew.is_folder == True,
+            )
+        else:
+            # For personal drives: check by user_id + virtual_path
+            existing_folder_query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.user_id == user_id,
+                KnowledgeBaseDocumentNew.virtual_path == virtual_path,
+                KnowledgeBaseDocumentNew.is_folder == True,
+            )
+
         existing_folder = await session.scalar(existing_folder_query)
 
         if existing_folder:
@@ -514,6 +679,7 @@ class KnowledgeBaseService:
                     virtual_path=virtual_path,
                     s3_key=None,  # folders are not stored in S3
                     ingestion_status=None,  # Folders don't get ingested
+                    organization_id=organization_id,
                 )
                 .returning(KnowledgeBaseDocumentNew.id)
             )
@@ -533,19 +699,21 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail=f"Failed to create folder: {e}")
 
     async def get_document_by_id(
-        self, user_id: UUID, session: AsyncSession, document_id: str
+        self, user_id: UUID, session: AsyncSession, document_id: str, user_email: str | None = None
     ) -> KnowledgeBaseDocumentNew | None:
-        """Get a document by its ID and validate user access."""
-        query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id
-        )
+        """Get a document by its ID and validate user access (personal or shared org documents)."""
+        access_condition = await self._build_access_condition(session, user_id, user_email)
+        query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
         return await session.scalar(query)
 
-    async def update_last_opened(self, user_id: UUID, session: AsyncSession, document_id: str):
+    async def update_last_opened(
+        self, user_id: UUID, session: AsyncSession, document_id: str, user_email: str | None = None
+    ):
         """Update the last_opened_at timestamp for a document without changing updated_at."""
+        access_condition = await self._build_access_condition(session, user_id, user_email)
         update_stmt = (
             update(KnowledgeBaseDocumentNew)
-            .where(KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id)
+            .where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
             .values(
                 last_opened_at=datetime.now(), updated_at=KnowledgeBaseDocumentNew.updated_at  # preserve updated_at
             )
@@ -557,9 +725,10 @@ class KnowledgeBaseService:
         session: AsyncSession,
         user_id: UUID,
         document_id: str,
+        user_email: str | None = None,
     ) -> None:
         """Retry ingestion for a failed document by queueing it to SQS."""
-        document = await self.get_document_by_id(user_id, session, document_id)
+        document = await self.get_document_by_id(user_id, session, document_id, user_email)
         if not document:
             raise HTTPException(status_code=404, detail="Document not found")
 
@@ -923,13 +1092,34 @@ class KnowledgeBaseService:
         path: str | None = None,
         depth: int | None = 1,
         cursor: str | None = None,
+        user_email: str | None = None,
     ) -> tuple[list[FileResponse], bool]:
         """Lists documents for a user with sorting, ordering, and limiting.
 
         Returns:
             Tuple of (documents, has_more) where has_more indicates if there are more documents to fetch.
         """
-        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+        # Determine drive type from path prefix
+        is_shared_drive = path and path.startswith("shared-drives")
+
+        # Base access control
+        conditions = []
+
+        if is_shared_drive:
+            # Shared Drives: shared drives in user's organization (organization_id IS NOT NULL)
+            user_org = await self.get_or_create_organization(session, user_id, user_email)
+            if user_org:
+                conditions.append((KnowledgeBaseDocumentNew.organization_id == user_org.id))
+            else:
+                # User has no org (public email domain), return empty
+                return [], False
+        else:
+            # My Documents: personal drives owned by user (organization_id IS NULL)
+            conditions.append(
+                (KnowledgeBaseDocumentNew.organization_id.is_(None)) & (KnowledgeBaseDocumentNew.user_id == user_id)
+            )
+
+        stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
         if path:
             stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{re.escape(str(Path(path)))}/"))
@@ -1035,16 +1225,17 @@ class KnowledgeBaseService:
                     stmt = stmt.where(sort_column > cursor_value)
 
         # Fetch limit + 1 to check if there are more items
-        fetch_limit = limit + 1
+        effective_limit = limit or 100
+        fetch_limit = effective_limit + 1
         stmt = stmt.limit(fetch_limit)
 
         result = await session.execute(stmt)
         documents_orm = list(result.scalars().all())
 
         # Check if there are more items
-        has_more = len(documents_orm) > (limit or 100)
+        has_more = len(documents_orm) > effective_limit
         if has_more:
-            documents_orm = documents_orm[: (limit or 100)]
+            documents_orm = documents_orm[:effective_limit]
 
         # Convert ORM objects to Pydantic models with derived file_name
         documents: list[FileResponse] = []
@@ -1075,12 +1266,14 @@ class KnowledgeBaseService:
         path: str,
         include_folders: bool = True,
         depth: int = 1,
+        user_email: str | None = None,
     ) -> list[FileResponse]:
         """Lists files and folders in a specific path (non-recursive)."""
 
         query_path = Path(path)
 
-        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+        access_condition = await self._build_access_condition(session, user_id, user_email)
+        stmt = select(KnowledgeBaseDocumentNew).where(access_condition)
 
         # Filter documents that are children of this path
         stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.startswith(f"{query_path}/"))
@@ -1132,14 +1325,14 @@ class KnowledgeBaseService:
         user_id: UUID,
         document_id: str,
         new_virtual_path: str,
+        user_email: str | None = None,
     ):
         """
         Only updates the virtual_path in the database - S3 key stays the same since it's based on document ID.
         """
         # 1. First, get the document to check if it exists and get current info
-        query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id == document_id
-        )
+        access_condition = await self._build_access_condition(session, user_id, user_email)
+        query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
         document = await session.scalar(query)
 
         if not document:
@@ -1180,7 +1373,7 @@ class KnowledgeBaseService:
                 stmt_update_children = (
                     update(KnowledgeBaseDocumentNew)
                     .where(
-                        KnowledgeBaseDocumentNew.user_id == user_id,
+                        access_condition,
                         KnowledgeBaseDocumentNew.virtual_path.startswith(old_folder_path),
                         KnowledgeBaseDocumentNew.id != document_id,
                     )
@@ -1221,7 +1414,7 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
 
     async def download_documents(
-        self, user_id: UUID, session: AsyncSession, document_ids: list[str]
+        self, user_id: UUID, session: AsyncSession, document_ids: list[str], user_email: str | None = None
     ) -> tuple[bytes, str, str | None]:
         """
         Download one or more documents by their IDs.
@@ -1230,8 +1423,9 @@ class KnowledgeBaseService:
         if not document_ids:
             raise HTTPException(status_code=400, detail="No document IDs provided")
 
+        access_condition = await self._build_access_condition(session, user_id, user_email)
         query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.user_id == user_id,
+            access_condition,
             KnowledgeBaseDocumentNew.id.in_(document_ids),
             KnowledgeBaseDocumentNew.is_folder == False,
         )

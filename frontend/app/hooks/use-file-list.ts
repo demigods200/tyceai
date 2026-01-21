@@ -69,8 +69,9 @@ export function useFileList({
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
       try {
         const fullPath = path.join("/")
+        const isSharedDrive = fullPath.startsWith("shared-drives")
         const searchParams: Record<string, string | number | boolean> = {
-          path: !query ? fullPath : S3Folder.DOCUMENTS,
+          path: !query ? fullPath : isSharedDrive ? "shared-drives" : S3Folder.DOCUMENTS,
           include_folders: true,
           query: query || "",
           depth: !query ? 1 : 0,

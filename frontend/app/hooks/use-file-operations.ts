@@ -29,9 +29,13 @@ export function useFileOperations(path: string[], query: string = "") {
     if (name.includes("/") || name.includes("\\")) {
       throw new Error(`Folder name cannot contain "/" or "\\"`)
     }
-    let fullPath = query ? [S3Folder.DOCUMENTS, name].join("/") : [...path, name].join("/")
+    const isSharedDrive = path[0] === "shared-drives"
+    const rootPath = isSharedDrive ? "shared-drives" : S3Folder.DOCUMENTS
+    let fullPath = query ? [rootPath, name].join("/") : [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
-    queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : path] })
+    queryClient.invalidateQueries({
+      queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : path],
+    })
   }
 
   const handleFileUpload = async (files: FileList | File[], path: string[], silent = false) => {
@@ -121,7 +125,18 @@ export function useFileOperations(path: string[], query: string = "") {
       else if ((file as any).path) {
         extraPath = (file as any).path.split("/").slice(1, -1).join("/")
       }
-      return currentPath + (extraPath ? "/" + extraPath : "")
+
+      // Build the full path
+      let fullPath = currentPath
+      if (extraPath) {
+        // Ensure currentPath ends with / if it's a folder path
+        if (!fullPath.endsWith("/")) {
+          fullPath += "/"
+        }
+        fullPath += extraPath
+      }
+
+      return fullPath
     }
 
     async function upload(id: string, file: File) {
@@ -161,7 +176,31 @@ export function useFileOperations(path: string[], query: string = "") {
     }
 
     const uniqueFolders = [...new Set(Array.from(files).map((file) => getPathToUpload(file)))]
-    const folderCreationResponse = await createKnowledgeBaseFolderTree(uniqueFolders)
+    let folderCreationResponse
+    try {
+      folderCreationResponse = await createKnowledgeBaseFolderTree(uniqueFolders)
+    } catch (error) {
+      // Handle folder creation errors (e.g., permission denied for shared-drives)
+      if (error instanceof HTTPError) {
+        try {
+          const data = await error.response.json()
+          toast.error(data.detail || "Failed to create folders")
+        } catch {
+          toast.error("Failed to create folders")
+        }
+      } else {
+        toast.error(error instanceof Error ? error.message : "Failed to create folders")
+      }
+      // Mark all files as failed
+      if (!silent) {
+        setUploadProgress((prev) =>
+          prev.map((f) =>
+            validFiles.some(([id]) => id === f.id) ? { ...f, error: new Error("Failed to create parent folder") } : f,
+          ),
+        )
+      }
+      return
+    }
     const failedFolders = folderCreationResponse.failed_paths.map((failedPath) => failedPath.path)
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
