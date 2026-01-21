@@ -549,7 +549,7 @@ class KnowledgeBaseService:
                     ELSE 'personal'::drivetype
                 END,
                 CASE
-                    WHEN p.virtual_path LIKE 'shared-drives%' THEN :organization_id
+                    WHEN p.virtual_path LIKE 'shared-drives%' THEN CAST(:organization_id AS UUID)
                     ELSE NULL
                 END,
                 now(),
