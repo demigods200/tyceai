@@ -11,7 +11,6 @@ from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, statu
 from mypy_boto3_s3.type_defs import GetObjectRequestRequestTypeDef
 
 from app.config import settings
-from app.db.models import DriveType
 from app.db.session import DatabaseSession, get_db_session
 from app.models.knowledge_base_document import (
     BulkDocumentOperationRequest,
@@ -346,10 +345,6 @@ async def list_documents(
             description="Cursor for pagination. For datetime-based sorts (updated_at, created_at, etc.), use ISO 8601 datetime string. For FILE_NAME sort, use the virtual_path string of the last item from previous page."
         ),
     ] = None,
-    drive_type: Annotated[
-        str | None,
-        Query(description="Filter by drive type: 'personal' or 'team'"),
-    ] = "personal",  # since for now all drives are personal
 ):
     if path:
         # Determine allowed parent folder based on path
@@ -360,16 +355,6 @@ async def list_documents(
 
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
-
-    # Parse drive_type
-    drive_type_enum = None
-    if drive_type:
-        try:
-            drive_type_enum = DriveType(drive_type)
-        except ValueError:
-            raise HTTPException(
-                status_code=400, detail=f"Invalid drive_type: {drive_type}. Must be 'personal' or 'shared'"
-            )
 
     # Default to most recent first (updated_at DESC) if no sort_by specified
     if sort_by is None:
@@ -384,7 +369,6 @@ async def list_documents(
         include_folders=include_folders,
         include_pending=include_pending,
         query=query,
-        drive_type=drive_type_enum,
         user_email=current_user.email,
         path=path,
         depth=depth,

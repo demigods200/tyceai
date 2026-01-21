@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.models import DriveType, IngestionStatus, KnowledgeBaseDocumentNew, Organization
+from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew, Organization
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
@@ -96,7 +96,7 @@ class KnowledgeBaseService:
         stmt = insert(Organization).values(
             name=domain.split(".")[0].title(),
             domain=domain,
-            created_by_user_id=user_id,
+            created_by=user_id,
         )
 
         # On conflict (domain already exists), do nothing and return the existing row
@@ -130,8 +130,8 @@ class KnowledgeBaseService:
         Returns a condition that can be used in WHERE clauses.
         """
         conditions = [
-            # Personal documents owned by user
-            (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
+            # Personal documents owned by user (organization_id IS NULL)
+            (KnowledgeBaseDocumentNew.organization_id.is_(None))
             & (KnowledgeBaseDocumentNew.user_id == user_id)
         ]
 
@@ -140,8 +140,8 @@ class KnowledgeBaseService:
             user_org = await self.get_or_create_organization(session, user_id, user_email)
             if user_org:
                 conditions.append(
-                    (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
-                    & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
+                    # Shared documents in user's organization (organization_id IS NOT NULL)
+                    (KnowledgeBaseDocumentNew.organization_id == user_org.id)
                 )
 
         return or_(*conditions) if len(conditions) > 1 else conditions[0]
@@ -397,15 +397,12 @@ class KnowledgeBaseService:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         s3_key = self.get_document_s3_key(document_id, virtual_path)
 
-        # Determine drive_type and organization from path
+        # Determine organization from path (NULL = personal, NOT NULL = shared)
         organization_id = None
         if virtual_path.startswith("shared-drives/"):
-            drive_type = DriveType.shared
-            # Get or create organization
+            # Get or create organization for shared drive
             org = await self.get_or_create_organization(session, user_id, user_email or "")
             organization_id = org.id if org else None
-        else:
-            drive_type = DriveType.personal
 
         document_stmt = insert(KnowledgeBaseDocumentNew).values(
             id=document_id,
@@ -415,7 +412,6 @@ class KnowledgeBaseService:
             original_file_key=original_file_key,
             ingestion_status=IngestionStatus.pending,
             file_size=file_size,
-            drive_type=drive_type,
             organization_id=organization_id,
         )
 
@@ -427,7 +423,6 @@ class KnowledgeBaseService:
                 ingestion_status=IngestionStatus.pending,
                 updated_at=datetime.now(),
                 file_size=document_stmt.excluded.file_size,
-                drive_type=document_stmt.excluded.drive_type,
                 organization_id=document_stmt.excluded.organization_id,
             ),
         ).returning(KnowledgeBaseDocumentNew.id)
@@ -538,16 +533,12 @@ class KnowledgeBaseService:
         ),
         ins AS (
             INSERT INTO knowledge_base_document_new
-                (user_id, virtual_path, s3_key, ingestion_status, drive_type, organization_id, created_at, updated_at)
+                (user_id, virtual_path, s3_key, ingestion_status, organization_id, created_at, updated_at)
             SELECT
                 :user_id,
                 p.virtual_path,
                 NULL,
                 NULL,
-                CASE
-                    WHEN p.virtual_path LIKE 'shared-drives%' THEN 'shared'::drivetype
-                    ELSE 'personal'::drivetype
-                END,
                 CASE
                     WHEN p.virtual_path LIKE 'shared-drives%' THEN CAST(:organization_id AS UUID)
                     ELSE NULL
@@ -652,15 +643,12 @@ class KnowledgeBaseService:
         if existing_folder:
             return str(existing_folder.id)
 
-        # Determine drive_type and organization from path
+        # Determine organization from path (NULL = personal, NOT NULL = shared)
         organization_id = None
         if virtual_path.startswith("shared-drives/"):
-            drive_type = DriveType.shared
-            # Get or create organization
+            # Get or create organization for shared drive
             org = await self.get_or_create_organization(session, user_id, user_email or "")
             organization_id = org.id if org else None
-        else:
-            drive_type = DriveType.personal
 
         try:
             folder_stmt = (
@@ -670,7 +658,6 @@ class KnowledgeBaseService:
                     virtual_path=virtual_path,
                     s3_key=None,  # folders are not stored in S3
                     ingestion_status=None,  # Folders don't get ingested
-                    drive_type=drive_type,
                     organization_id=organization_id,
                 )
                 .returning(KnowledgeBaseDocumentNew.id)
@@ -1084,7 +1071,6 @@ class KnowledgeBaseService:
         path: str | None = None,
         depth: int | None = 1,
         cursor: str | None = None,
-        drive_type: DriveType | None = None,
         user_email: str | None = None,
     ) -> tuple[list[FileResponse], bool]:
         """Lists documents for a user with sorting, ordering, and limiting.
@@ -1092,26 +1078,25 @@ class KnowledgeBaseService:
         Returns:
             Tuple of (documents, has_more) where has_more indicates if there are more documents to fetch.
         """
-        # Base access control: user owns OR has team access
+        # Determine drive type from path prefix
+        is_shared_drive = path and path.startswith("shared-drives")
+
+        # Base access control
         conditions = []
 
-        if drive_type == DriveType.personal:
-            # My Documents: personal drives owned by user
-            conditions.append(
-                (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
-                & (KnowledgeBaseDocumentNew.user_id == user_id)
-            )
-        elif drive_type == DriveType.shared:
-            # Shared Drives: shared drives in user's organization
+        if is_shared_drive:
+            # Shared Drives: shared drives in user's organization (organization_id IS NOT NULL)
             user_org = await self.get_or_create_organization(session, user_id, user_email)
             if user_org:
-                conditions.append(
-                    (KnowledgeBaseDocumentNew.drive_type == DriveType.shared)
-                    & (KnowledgeBaseDocumentNew.organization_id == user_org.id)
-                )
+                conditions.append((KnowledgeBaseDocumentNew.organization_id == user_org.id))
             else:
                 # User has no org (public email domain), return empty
                 return [], False
+        else:
+            # My Documents: personal drives owned by user (organization_id IS NULL)
+            conditions.append(
+                (KnowledgeBaseDocumentNew.organization_id.is_(None)) & (KnowledgeBaseDocumentNew.user_id == user_id)
+            )
 
         stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
@@ -1248,7 +1233,6 @@ class KnowledgeBaseService:
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
                     isLongDocument=doc.is_long_document if not doc.is_folder else False,
-                    driveType=doc.drive_type.value,
                 )
             )
 
@@ -1309,7 +1293,6 @@ class KnowledgeBaseService:
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
                     isLongDocument=doc.is_long_document if not doc.is_folder else False,
-                    driveType=doc.drive_type.value,
                 )
             )
 

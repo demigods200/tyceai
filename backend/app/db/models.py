@@ -89,11 +89,6 @@ class IngestionStatus(enum.Enum):
     success = "success"
 
 
-class DriveType(enum.Enum):
-    personal = "personal"
-    shared = "shared"
-
-
 class Organization(Base):
     """
     Represents a company/organization for shared drives.
@@ -110,10 +105,10 @@ class Organization(Base):
     domain: Mapped[str] = mapped_column(Text, nullable=False, unique=True, index=True)
 
     # Audit
-    created_by_user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id"), nullable=False)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"), nullable=False)
 
     # Relationships
-    created_by: Mapped["User"] = relationship("User", foreign_keys=[created_by_user_id])
+    created_by_user: Mapped["User"] = relationship("User", foreign_keys=[created_by])
 
     __table_args__ = (Index("ix_organization_domain_lower", func.lower(text("domain")), unique=True),)
 
@@ -155,12 +150,7 @@ class KnowledgeBaseDocumentNew(Base):
     )
     # File size in bytes (null for folders or files that don't have a size for some reason)
     file_size: Mapped[int | None] = mapped_column(nullable=True, default=None)
-    # Drive type and organization for shared access
-    drive_type: Mapped[DriveType] = mapped_column(
-        Enum(DriveType),
-        nullable=False,
-        default=DriveType.personal,
-    )
+    # Organization for shared access (NULL = personal drive, NOT NULL = shared drive)
     organization_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("organization.id", ondelete="CASCADE"),
         nullable=True,

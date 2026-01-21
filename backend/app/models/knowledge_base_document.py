@@ -145,7 +145,6 @@ class FileResponse(BaseModel):
     updatedAt: datetime | None
     lastOpenedAt: datetime | None
     isLongDocument: bool = False
-    driveType: Literal["personal", "shared"] = "personal"
 
 
 class ListByPathResponse(BaseModel):

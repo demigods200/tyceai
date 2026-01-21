@@ -78,7 +78,6 @@ export function useFileList({
           limit: 100,
           sort_by: "updated_at",
           order: "desc",
-          drive_type: isSharedDrive ? "shared" : "personal",
         }
 
         if (pageParam) {
