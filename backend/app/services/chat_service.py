@@ -18,6 +18,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
+from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.tools.edit_document import edit_document_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
@@ -124,6 +125,9 @@ class ChatService:
                 if not chat or chat.name:
                     return
                 messages_history = await self.prepare_message_history(chat.messages, skip_attachment=True)
+
+            # Fix orphaned tool calls (missing tool returns), handles case when user interrupted generation mid-tool-call
+            messages_history = await fix_tool_calls(messages_history)
 
             prompt = dedent(
                 """
