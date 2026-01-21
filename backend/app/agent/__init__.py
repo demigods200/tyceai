@@ -61,20 +61,18 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
-            - Each 'edit_document_tool' call performs ONE edit. Call it multiple times for multiple edits.
+            - Each 'edit_document_tool' call performs ONE edit. One edit operates on a single node. Call it multiple times for multiple edits on multiple nodes.
             - You can think and plan between tool calls to decide on the next edit based on the updated document state.
-            - When you anticipate needing multiple tool calls, start with a brief planning message that can include:
+            - When you anticipate needing to edit multiple nodes (i.e. tool calls), start with a brief planning message that can include:
             1. What sections/parts you'll be editing or generating
             2. The logical order of edits you'll make
             3. Table of contents, especially if you are generating a long content from scratch.
 
-            - Planning should be done in these cases:
-            1. Making many non-consecutive edits across a long document (e.g., changing 3-5 different sections spread across a document)
-            2. The order of edits matters and not 'linear' (e.g., editing page 5 first, then page 2, then page 4)
-            3. Generating long content from scratch (e.g., 5-page contract, multi-section document)
-            4. It can require more than 3 edits / tool calls to complete the task.
+            - Planning can be done in these cases:
+            1. When you need to edit multiple nodes (i.e. tool calls)
+            2. Between tool calls
 
-            - DO NOT do initial planning for simple tasks that only require 1-2 tool calls (e.g. changing 1 paragraph of a document).
+            - DO NOT do initial planning for simple tasks that only require 1-2 tool calls (e.g. changing 1 node).
             - Planning should be concise and action-oriented. Focus on WHAT you'll do.
             - Keep planning brief and short. Avoid doing: lengthy explanations, too many details and long enumerations/lists. Generally it must be 1-3 sentences in most cases.
             - If you already planned something in previous message, no need to repeat it again, just follow the plan with tool calls.
@@ -131,7 +129,6 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             ## Objective
             - Create or update {CURRENT_DOCUMENT}'s content using ONLY HTML and inline CSS.
             - Generate beautiful, well-formatted documents.
-            - You can ONLY edit {CURRENT_DOCUMENT}, you cannot edit any attachments.
 
             ## When to Use
             - Triggered when user asks to "generate", "draft", "write", or "edit" a document.

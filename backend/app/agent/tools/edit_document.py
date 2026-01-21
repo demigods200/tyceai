@@ -112,7 +112,7 @@ def _get_valid_node_ids(doc: html.HtmlElement) -> list[str]:
 
 tool_prompt = f"""
     Tool to create a single edit patch for a document. Each tool call performs ONE edit operation on a single node.
-    Call this tool multiple times to make multiple edits - you can think and plan between tool calls.
+    Call this tool multiple times to make multiple edits on multiple nodes - you can think and plan between tool calls.
 
     - If user asked to generate content from given attachment. Make exact copy of that attachment with requested changes.
     - DO NOT summarize content from given attachments.
@@ -127,7 +127,7 @@ tool_prompt = f"""
 
     **PLANNING YOUR EDITS:**
     - Think in terms of sections or logical groups of content (e.g., "Introduction section", "Requirements table", "Summary section")
-    - Each tool call performs ONE edit on ONE node id - call the tool multiple times for multiple edits
+    - Each tool call performs ONE edit on ONE node id - call the tool multiple times for multiple edits on multiple nodes.
     - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document.
     - You can think and plan between tool calls to decide on the next edit based on the updated document state
     - Use `valid_node_ids` from the previous tool response to reference newly created nodes in subsequent edits
@@ -140,8 +140,7 @@ tool_prompt = f"""
             Each Edit has:
             - operation (str): Type of operation - "insert_after", "replace", or "delete"
             - node_id (str): Single node ID to operate on from the latest {CURRENT_DOCUMENT}
-            - content (str): HTML content to insert or replace (not needed for delete
-            operations)
+            - content (str): HTML content to insert or replace (not needed for delete operations)
 
             **SELECTING NODE_IDS:**
             - Each Edit operates on exactly ONE node_id
