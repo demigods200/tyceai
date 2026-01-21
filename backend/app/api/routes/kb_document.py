@@ -566,6 +566,7 @@ async def get_document_download_url(
             user_id=current_user.id,
             session=session,
             document_id=document_id,
+            user_email=current_user.email,
         )
 
         if not document:

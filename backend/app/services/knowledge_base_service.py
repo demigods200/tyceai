@@ -549,8 +549,17 @@ class KnowledgeBaseService:
             WHERE NOT EXISTS (
                 SELECT 1
                 FROM knowledge_base_document_new k
-                WHERE k.user_id = :user_id
-                AND k.virtual_path = p.virtual_path
+                WHERE (
+                    -- For shared drives: check by organization_id + virtual_path
+                    (p.virtual_path LIKE 'shared-drives%'
+                     AND k.organization_id = CAST(:organization_id AS UUID)
+                     AND k.virtual_path = p.virtual_path)
+                    OR
+                    -- For personal drives: check by user_id + virtual_path
+                    (p.virtual_path NOT LIKE 'shared-drives%'
+                     AND k.user_id = :user_id
+                     AND k.virtual_path = p.virtual_path)
+                )
             )
             RETURNING id, virtual_path
         )
@@ -633,22 +642,33 @@ class KnowledgeBaseService:
         self, session: AsyncSession, user_id: UUID, virtual_path: str, user_email: str | None = None
     ) -> str:
         """Create a single folder if it doesn't exist. Returns folder_id."""
-        existing_folder_query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.user_id == user_id,
-            KnowledgeBaseDocumentNew.virtual_path == virtual_path,
-            KnowledgeBaseDocumentNew.is_folder == True,
-        )
-        existing_folder = await session.scalar(existing_folder_query)
-
-        if existing_folder:
-            return str(existing_folder.id)
-
         # Determine organization from path (NULL = personal, NOT NULL = shared)
         organization_id = None
         if virtual_path.startswith("shared-drives/"):
             # Get or create organization for shared drive
             org = await self.get_or_create_organization(session, user_id, user_email or "")
             organization_id = org.id if org else None
+
+        # Build existence check based on drive type
+        if organization_id:
+            # For shared drives: check by organization_id + virtual_path
+            existing_folder_query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.organization_id == organization_id,
+                KnowledgeBaseDocumentNew.virtual_path == virtual_path,
+                KnowledgeBaseDocumentNew.is_folder == True,
+            )
+        else:
+            # For personal drives: check by user_id + virtual_path
+            existing_folder_query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.user_id == user_id,
+                KnowledgeBaseDocumentNew.virtual_path == virtual_path,
+                KnowledgeBaseDocumentNew.is_folder == True,
+            )
+
+        existing_folder = await session.scalar(existing_folder_query)
+
+        if existing_folder:
+            return str(existing_folder.id)
 
         try:
             folder_stmt = (
