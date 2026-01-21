@@ -288,11 +288,11 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
 
     ${uniqueClassSelector} .tiptap-page-footer,
     ${uniqueClassSelector} .tiptap-page-header {
-      background-color: hsl(var(--background));
+      background-color: white;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      width: 100%;
+      width: calc(100% - 2px);
       padding: 0 ${convertCmToPixels(marginRight, 96)}px 0 ${convertCmToPixels(marginLeft, 96)}px;
     }
 

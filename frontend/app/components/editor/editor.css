@@ -24,10 +24,14 @@
 
     ins,
     [data-node-insertion] {
-      display: grid;
+      display: inline;
       color: var(--insert-fg-color);
       background-color: var(--insert-bg-color);
       text-decoration: none;
+
+      & * {
+        display: revert;
+      }
 
       span.ProseMirror-widget {
         display: none;
@@ -44,6 +48,10 @@
       color: var(--delete-fg-color);
       background-color: var(--delete-bg-color);
       text-decoration: none;
+
+      & * {
+        display: revert;
+      }
     }
 
     tbody > :is(ins, del) {
@@ -224,6 +232,13 @@
       padding-inline-start: 0 !important;
       margin-top: 0 !important;
       margin-bottom: 0 !important;
+      margin-left: 0 !important;
+      line-height: revert !important;
+    }
+
+    li > ins > p {
+      text-indent: 0 !important;
+      padding-inline-start: 0 !important;
       margin-left: 0 !important;
       line-height: revert !important;
     }
