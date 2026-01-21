@@ -1,7 +1,5 @@
-import asyncio
 import logging
 import mimetypes
-from datetime import datetime, timezone
 from enum import Enum
 from io import BytesIO
 from typing import Annotated
@@ -14,17 +12,10 @@ from sqlalchemy import select
 from app.config import settings
 from app.db.models import KnowledgeBaseDocumentNew
 from app.db.session import DatabaseSession
-from app.models.document import (
-    ConvertDocumentRequest,
-    GenerateDocumentRequest,
-    GenerateDocumentResponse,
-    GetImageUrlRequest,
-    ImportDocumentResponse,
-)
+from app.models.document import ConvertDocumentRequest, GetImageUrlRequest, ImportDocumentResponse
 from app.services.document_parser.parser import DocumentParser
 from app.services.document_service import DocumentService
 from app.services.file_extraction_service import FileExtraction
-from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.users import DBUser, SupabaseUser
 
@@ -33,38 +24,6 @@ router = APIRouter(prefix="/document", tags=["document"], redirect_slashes=False
 """ A `document` is a file that can be opened in an Editor."""
 
 logger = logging.getLogger()
-
-
-@router.post("/generate")
-async def generate_document(
-    request: GenerateDocumentRequest,
-) -> GenerateDocumentResponse:
-    document_service = DocumentService()
-
-    try:
-        # 1. Fetch template and extract prompt fields
-        document = await document_service.get_document(request.template_url)
-        prompt_fields = document.get_prompt_fields()
-
-        # 2. Generate nodes for each prompt field and replace it with prompt field in-place
-        # Using asyncio.gather here to fill all the fields simultaneously
-        await asyncio.gather(*[document_service.fill_prompt_field(field, request.messages) for field in prompt_fields])
-
-        # 3. Upload document to S3
-        document_name = request.template_url.split("/")[-1].split(".")[0]
-        document_id = datetime.now(timezone.utc).strftime("%Y-%m-%d:%H-%M-%S")
-        document_url = f"documents/{document_name}_{document_id}.{TyceFile.Document}"
-        await document_service.save_document(document_url, document)
-
-        return GenerateDocumentResponse(
-            generated_at=datetime.now(timezone.utc),
-            document_url=document_url,
-            template_url=request.template_url,
-        )
-
-    except Exception as e:
-        print(f"Error generating document: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to generate document")
 
 
 @router.post("/import")

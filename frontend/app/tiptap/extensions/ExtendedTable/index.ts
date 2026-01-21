@@ -179,7 +179,8 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
                 // cells above first selected row
                 const pos = tableMap.nextCell(cellPos, "vert", -1)
                 if (pos) {
-                  const { borderBottom: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  let { borderBottom: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder ??= structuredClone(table.attrs.borderTop)
                   if (newBorder) {
                     newBorder[prop] = value
                     tr.setNodeAttribute(tablePos + pos, "borderBottom", newBorder)
@@ -190,7 +191,8 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
                 // cells below last selected row
                 const pos = tableMap.nextCell(cellPos, "vert", 1)
                 if (pos) {
-                  const { borderTop: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  let { borderTop: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder ??= structuredClone(table.attrs.borderBottom)
                   if (newBorder) {
                     newBorder[prop] = value
                     tr.setNodeAttribute(tablePos + pos, "borderTop", newBorder)
@@ -201,7 +203,8 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
                 // cells before first selected col
                 const pos = tableMap.nextCell(cellPos, "horiz", -1)
                 if (pos) {
-                  const { borderRight: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  let { borderRight: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder ??= structuredClone(table.attrs.borderLeft)
                   if (newBorder) {
                     newBorder[prop] = value
                     tr.setNodeAttribute(tablePos + pos, "borderRight", newBorder)
@@ -212,7 +215,8 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
                 // cells after last selected col
                 const pos = tableMap.nextCell(cellPos, "horiz", 1)
                 if (pos) {
-                  const { borderLeft: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  let { borderLeft: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder ??= structuredClone(table.attrs.borderRight)
                   if (newBorder) {
                     newBorder[prop] = value
                     tr.setNodeAttribute(tablePos + pos, "borderLeft", newBorder)
@@ -220,7 +224,12 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
                 }
               }
               for (const border of borders) {
-                const newBorder = structuredClone(node.attrs[border])
+                let newBorder = structuredClone(node.attrs[border])
+                if (["borderTop", "borderBottom"].includes(border)) {
+                  newBorder ??= structuredClone(table.attrs.borderInsideH)
+                } else {
+                  newBorder ??= structuredClone(table.attrs.borderInsideV)
+                }
                 if (newBorder) {
                   newBorder[prop] = value
                   tr.setNodeAttribute(tablePos + cellPos, border, newBorder)

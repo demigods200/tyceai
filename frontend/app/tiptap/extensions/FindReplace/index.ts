@@ -18,7 +18,7 @@ declare module "@tiptap/core" {
 type FindReplaceStorage = { showSearch: boolean }
 
 declare module "@tiptap/core" {
-  interface ExtensionStorage {
+  interface Storage {
     findReplace: FindReplaceStorage
   }
 }

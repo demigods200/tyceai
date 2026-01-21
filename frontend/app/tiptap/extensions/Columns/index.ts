@@ -22,14 +22,6 @@ const Columns = Extension.create({
     }
   },
 
-  parseHTML() {
-    return [
-      {
-        style: "columnCount",
-      },
-    ]
-  },
-
   addGlobalAttributes() {
     return [
       {

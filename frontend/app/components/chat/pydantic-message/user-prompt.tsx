@@ -117,7 +117,7 @@ export default function UserPrompt(props: Props) {
                 </span>
               </div>
             </TooltipTrigger>
-            <TooltipContent className="max-w-xl">
+            <TooltipContent className="max-w-xl" side="bottom">
               <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inline_context }} />
             </TooltipContent>
           </Tooltip>

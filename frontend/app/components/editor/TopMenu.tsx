@@ -122,7 +122,7 @@ export default function TopMenu() {
                           return
                         }
                         const content = await file.text()
-                        editor.chain().focus().setContent(JSON.parse(content), true).run()
+                        editor.chain().focus().setContent(JSON.parse(content), { emitUpdate: true }).run()
                       }}
                     />
                     Tyce Doc (.{TyceFile.Document})
@@ -139,7 +139,7 @@ export default function TopMenu() {
                           return
                         }
                         const content = await file.text()
-                        editor.chain().focus().setContent(content, true).run()
+                        editor.chain().focus().setContent(content, { emitUpdate: true }).run()
                       }}
                     />
                     HTML (.html)

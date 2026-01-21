@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, TypedDict
 from logfire import no_auto_trace
 from lxml import etree
 
-from app.models.tiptap.node import BlockStyleAttrs, BulletList, ListItem, OrderedList, Page, TableAttrs, TableCell
+from app.models.tiptap.node import BlockStyleAttrs, BulletList, Document, ListItem, OrderedList, TableAttrs, TableCell
 from app.services.document_parser.registry import namespaces
 
 if TYPE_CHECKING:
@@ -34,7 +34,7 @@ class DocumentContext:
     numbering: "numbering | None"
     theme: "theme | None"
     merge_styles: bool = field(default=True, init=False)
-    root: Page | None = field(default=None, init=False)
+    root: Document | None = field(default=None, init=False)
     table_grid: list[int | float] | None = field(default=None, init=False)
     no_defaults: bool = field(default=False, init=False)
     relationship: dict[str, str] = field(default_factory=dict)
@@ -111,7 +111,7 @@ class DocumentContext:
         else:
             self._list_level_cache = {}
 
-    def handle_list_item(self, num_id: int, level: int, item: ListItem, root: Page | TableCell):
+    def handle_list_item(self, num_id: int, level: int, item: ListItem, root: Document | TableCell):
         if self.numbering is None:
             raise Exception("numbering.xml not found in document")
 
