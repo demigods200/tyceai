@@ -6,7 +6,7 @@ export const NEW_DOCUMENT_ID = "11111111-1111-1111-1111-111111111111"
 export const DEFAULT_DOCUMENT_PATH = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
 export const DEFAULT_DOCUMENT_NAME = `New Document.${TyceFile.Document}`
 export const CURRENT_DOCUMENT = "<current_document>"
-export const DEFAULT_MODEL = "gpt-5.1-2025-11-13"
+export const DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 
 export const INGESTION_TIMEOUT_MINUTES = 40
 

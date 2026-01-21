@@ -1,6 +1,6 @@
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.google import GoogleModel, GoogleModelSettings
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 
 from app.config import settings
 
@@ -14,7 +14,7 @@ def get_model(model_name: str):
     elif is_google:
         return GoogleModel(model_name)
     else:
-        return OpenAIChatModel(model_name)
+        return OpenAIResponsesModel(model_name)
 
 
 def get_model_settings(model_name: str):
@@ -45,21 +45,18 @@ def get_model_settings(model_name: str):
             temperature=settings.TEMPERATURE,
         )
     else:
-        model_settings = {
+        model_settings: dict = {
             "max_tokens": settings.MAX_TOKENS,
             "parallel_tool_calls": False,
             "temperature": settings.TEMPERATURE,
             "openai_service_tier": settings.OPENAI_SERVICE_TIER,
-            # this will trim the context to fit in window instead of throwing error
-            # only supported responses api
-            "openai_truncation": "auto",
         }
         if model_name.startswith("gpt-5.1"):
             model_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
             model_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
         if settings.ENVIRONMENT == "local" and settings.SEED:
             model_settings["seed"] = settings.SEED
-        return model_settings
+        return OpenAIResponsesModelSettings(**model_settings)
 
 
 def get_provider_name(model_name: str) -> str:

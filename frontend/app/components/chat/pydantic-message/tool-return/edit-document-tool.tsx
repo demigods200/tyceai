@@ -70,12 +70,17 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const {
     document_id,
     document_path,
-    edits = [],
+    edit,
+    edits: legacyEdits,
   } = (props.content || {}) as {
     document_id?: string
     document_path?: string
-    edits?: Edit[] // optional to handle old chats that do not have edits
+    edit?: Edit // New format: single edit per tool call
+    edits?: Edit[] // Legacy format: for backward compatibility, remove by March 2026
   }
+
+  // Normalize to array: support both new single edit and legacy edits array
+  const edits: Edit[] = edit ? [edit] : (legacyEdits ?? [])
 
   async function applyEdit() {
     try {
@@ -187,12 +192,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
           {document_id ? (
             <>
-              Edited <span className="font-semibold">{fileName}</span>{" "}
-              {edits && edits.length > 0 && (
-                <>
-                  ({edits.length} edit{edits.length > 1 ? "s" : ""})
-                </>
-              )}
+              Edited <span className="font-semibold">{fileName}</span>
             </>
           ) : (
             <>

@@ -1,4 +1,5 @@
 import { expect, test } from "../../fixtures/pages"
+import { DOCUMENT_MANAGEMENT, HIGH, MEDIUM, REGRESSION } from "../../utils/test-groups"
 import { generateUniqueSuffix } from "../../utils/unique"
 
 test.describe("Document Management - Document list", () => {
@@ -7,7 +8,7 @@ test.describe("Document Management - Document list", () => {
     await homePage.waitForPageLoad()
   })
 
-  test("View document list", async ({ page, documentsPage }) => {
+  test("View document list", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, HIGH] }, async ({ page, documentsPage }) => {
     // Navigate to Documents page
     await documentsPage.navigate()
 
@@ -18,104 +19,120 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.verifyListOfDocumentsExist()
   })
 
-  test("Sort documents by Name", async ({ page, documentsPage }) => {
-    // Navigate to Documents page
-    await documentsPage.navigate()
+  test(
+    "Sort documents by Name",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ page, documentsPage }) => {
+      // Navigate to Documents page
+      await documentsPage.navigate()
 
-    // Wait for file list to load
-    await documentsPage.waitDocumentsLoaded()
+      // Wait for file list to load
+      await documentsPage.waitDocumentsLoaded()
 
-    // Verify column header 'Name' is visible
-    await documentsPage.verifyColumnHeaderIsVisible("Name")
+      // Verify column header 'Name' is visible
+      await documentsPage.verifyColumnHeaderIsVisible("Name")
 
-    // Get initial order of document
-    const initialDocuments = await documentsPage.getFileNames()
+      // Get initial order of document
+      const initialDocuments = await documentsPage.getFileNames()
 
-    // Click on 'Name' column header to trigger sort
-    await documentsPage.clickColumnHeader("Name")
+      // Click on 'Name' column header to trigger sort
+      await documentsPage.clickColumnHeader("Name")
 
-    // Get sorted order of documents
-    const sortedDocuments = await documentsPage.getFileNames()
+      // Get sorted order of documents
+      const sortedDocuments = await documentsPage.getFileNames()
 
-    // Verify that the order has changed (sort was applied)
-    expect(sortedDocuments).not.toEqual(initialDocuments)
-  })
+      // Verify that the order has changed (sort was applied)
+      expect(sortedDocuments).not.toEqual(initialDocuments)
+    },
+  )
 
-  test("Sort documents by Last Updated", async ({ page, documentsPage }) => {
-    // Navigate to Documents page
-    await documentsPage.navigate()
+  test(
+    "Sort documents by Last Updated",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ page, documentsPage }) => {
+      // Navigate to Documents page
+      await documentsPage.navigate()
 
-    // Wait for file list to load
-    await documentsPage.waitDocumentsLoaded()
+      // Wait for file list to load
+      await documentsPage.waitDocumentsLoaded()
 
-    // Verify column header 'Last Updated' is visible
-    await documentsPage.verifyColumnHeaderIsVisible("Last updated")
+      // Verify column header 'Last Updated' is visible
+      await documentsPage.verifyColumnHeaderIsVisible("Last updated")
 
-    // Get initial order of document
-    const initialDocuments = await documentsPage.getFileNames()
+      // Get initial order of document
+      const initialDocuments = await documentsPage.getFileNames()
 
-    // Click on 'Last Updated' column header to trigger sort
-    await documentsPage.clickColumnHeader("Last updated")
+      // Click on 'Last Updated' column header to trigger sort
+      await documentsPage.clickColumnHeader("Last updated")
 
-    // Get sorted order of document last updated
-    const sortedDocuments = await documentsPage.getFileNames()
+      // Get sorted order of document last updated
+      const sortedDocuments = await documentsPage.getFileNames()
 
-    // Verify that the order has changed (sort was applied)
-    expect(sortedDocuments).not.toEqual(initialDocuments)
-  })
+      // Verify that the order has changed (sort was applied)
+      expect(sortedDocuments).not.toEqual(initialDocuments)
+    },
+  )
 
-  test("Folder/workspace navigation", async ({ page, documentsPage }) => {
-    const folderName = "Tyce Sample Documents"
+  test(
+    "Folder/workspace navigation",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, HIGH] },
+    async ({ page, documentsPage }) => {
+      const folderName = "Tyce Sample Documents"
 
-    // Navigate to Documents page
-    await documentsPage.navigate()
+      // Navigate to Documents page
+      await documentsPage.navigate()
 
-    // Wait for folders/files list to load
-    await documentsPage.waitDocumentsLoaded()
+      // Wait for folders/files list to load
+      await documentsPage.waitDocumentsLoaded()
 
-    // Click 'Tyce Sample Documents' folder
-    await documentsPage.chooseDocument(folderName)
+      // Click 'Tyce Sample Documents' folder
+      await documentsPage.chooseDocument(folderName)
 
-    // Wait for folders/files list to load
-    await documentsPage.waitDocumentsLoaded()
+      // Wait for folders/files list to load
+      await documentsPage.waitDocumentsLoaded()
 
-    // Verify navigation to 'Tyce Sample Documents' folder is successful
-    await documentsPage.verifyDocumentsDoNotExist([folderName])
+      // Verify navigation to 'Tyce Sample Documents' folder is successful
+      await documentsPage.verifyDocumentsDoNotExist([folderName])
 
-    // Navigate back
-    await page.goBack()
+      // Navigate back
+      await page.goBack()
 
-    // Verify can navigate back
-    await documentsPage.waitDocumentsLoaded()
-    await documentsPage.verifyDocumentsExists([folderName])
-  })
+      // Verify can navigate back
+      await documentsPage.waitDocumentsLoaded()
+      await documentsPage.verifyDocumentsExists([folderName])
+    },
+  )
 
-  test("Search documents", async ({ documentsPage, editorPage }) => {
-    const documentName = "Tyce - Presentation"
+  test(
+    "Search documents",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ documentsPage, editorPage }) => {
+      const documentName = "Tyce - Presentation"
 
-    // Navigate to Documents page
-    await documentsPage.navigate()
+      // Navigate to Documents page
+      await documentsPage.navigate()
 
-    // Click Search icon
-    await documentsPage.clickSearchButton()
+      // Click Search icon
+      await documentsPage.clickSearchButton()
 
-    // Fill in search input
-    await documentsPage.fillSearchInput(documentName)
+      // Fill in search input
+      await documentsPage.fillSearchInput(documentName)
 
-    // Wait for documents list to load
-    await documentsPage.waitDocumentsLoaded()
+      // Wait for documents list to load
+      await documentsPage.waitDocumentsLoaded()
 
-    // Verify document 'Tyce - Presentation' exist
-    await documentsPage.verifyDocumentsExists([documentName])
+      // Verify document 'Tyce - Presentation' exist
+      await documentsPage.verifyDocumentsExists([documentName])
 
-    // Choose document 'Tyce - Presentation'
-    await documentsPage.chooseDocument(documentName)
+      // Choose document 'Tyce - Presentation'
+      await documentsPage.chooseDocument(documentName)
 
-    // Verify current active tab by name
-    await editorPage.verifyCurrentActiveTabByName(documentName, ".pdf")
-  })
+      // Verify current active tab by name
+      await editorPage.verifyCurrentActiveTabByName(documentName, ".pdf")
+    },
+  )
 
-  test("Document context menu options", async ({ documentsPage }) => {
+  test("Document context menu options", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, HIGH] }, async ({ documentsPage }) => {
     const documentName = "Tyce - Order Form"
 
     // Navigate to Documents page
@@ -141,7 +158,7 @@ test.describe("Document Management - Document list", () => {
   })
 
   // Skipped because playwright actions are not working as expected, need further investigation
-  test.skip("Rename document", async ({ documentsPage }) => {
+  test.skip("Rename document", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] }, async ({ documentsPage }) => {
     const documentName = "Rename document"
 
     // Navigate to Documents page

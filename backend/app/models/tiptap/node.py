@@ -349,6 +349,7 @@ class ListItem(CustomModel):
 class ListAttrs(CustomModel):
     id: str = Field(default_factory=lambda: generate(size=8))
     type: str | None = Field(default=None)
+    ref: str = Field(default_factory=lambda: generate(size=8))
     start: int | None = Field(default=1)
 
 

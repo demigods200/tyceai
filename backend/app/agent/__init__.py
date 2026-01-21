@@ -7,6 +7,7 @@ from pydantic_ai import Agent, RunContext
 from app.agent.context import Dependencies
 from app.agent.model import get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
+from app.agent.processors.truncate_history import create_truncate_history_processor
 from app.agent.tools import get_document_toolset, get_search_toolset
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
@@ -60,21 +61,21 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
-            - When you anticipate needing multiple 'edit_document_tool' calls, start with a brief planning message that can include:
+            - Each 'edit_document_tool' call performs ONE edit. One edit operates on a single node. Call it multiple times for multiple edits on multiple nodes.
+            - You can think and plan between tool calls to decide on the next edit based on the updated document state.
+            - When you anticipate needing to edit multiple nodes (i.e. tool calls), start with a brief planning message that can include:
             1. What sections/parts you'll be editing or generating
             2. The logical order of edits you'll make
             3. Table of contents, especially if you are generating a long content from scratch.
 
-            - Planning must only be done in these cases:
-            1. Making many edits across a long document (e.g., changing 4-5 different sections spread across a 20-page document)
-            2. The order of edits matters and not 'linear' (e.g., editing page 5 first, then page 2, then page 4)
-            3. Generating long content from scratch (e.g., 5-page contract, multi-section document)
+            - Planning can be done in these cases:
+            1. When you need to edit multiple nodes (i.e. tool calls)
+            2. Between tool calls
 
-            - DO NOT do planning for simple tasks that only require 1 tool call (e.g. changing 1 section of a document).
+            - DO NOT do initial planning for simple tasks that only require 1-2 tool calls (e.g. changing 1 node).
             - Planning should be concise and action-oriented. Focus on WHAT you'll do.
             - Keep planning brief and short. Avoid doing: lengthy explanations, too many details and long enumerations/lists. Generally it must be 1-3 sentences in most cases.
             - If you already planned something in previous message, no need to repeat it again, just follow the plan with tool calls.
-            - Planning is usually done once in the beginning and then followed by tool calls.
             - Start directly with your plan without prefacing it with words like "planning" or "here's my plan".
 
             - For 'edit_document_tool': Continue calling 'edit_document_tool' consecutively until '{USER_INSTRUCTIONS}' is fully satisfied.
@@ -128,13 +129,9 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             ## Objective
             - Create or update {CURRENT_DOCUMENT}'s content using ONLY HTML and inline CSS.
             - Generate beautiful, well-formatted documents.
-            - You can ONLY edit {CURRENT_DOCUMENT}, you cannot edit any attachments.
 
             ## When to Use
             - Triggered when user asks to "generate", "draft", "write", or "edit" a document.
-            - Call this tool multiple times consecutively when:
-              1. Generating long content and previous tool call didn't complete the task, OR
-              2. Editing different non-overlapping parts of the document
 
             ## Critical Content Rules
             - Use real HTML lists (<ol>, <ul>) instead of fake lists like "1. Item 1" or "i. Item 1"
@@ -153,10 +150,15 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Preserve all formatting details (indentation, spacing, alignment, line-height, etc.)
 
             ## Your response after the tool response completed
-            - DO NOT repeat or summarize the whole tool's outputs. Instead just provide a brief summary or explanation that can be a few sentences long.
+            - DO NOT repeat or summarize the whole tool's outputs. Instead just provide a brief summary or explanation that can be a few sentences long. i.e. do not repeat as in this <bad_response_example> example.
+            <bad_response_example>
+                I've updated the section. Here's what it now says:
+
+                "This Statement of Work is entered into between Acme Corporation and TechSolutions Inc. for the delivery of enterprise software integration services. The Provider shall deliver the following milestones: Phase 1 - Requirements gathering, Phase 2 - Development..."
+            </bad_response_example>
             - Write ONLY in plain markdown format in your response (no HTML, no code blocks with triple backticks)
             - Even though attachments and tool outputs contain HTML, you need to assume as if it was in markdown format and therefore your assistant response must be in simple markdown format
-            - DO NOT mention 8-character alphanumeric Node IDs or HTML tags in your response, instead refer to the content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section").
+            - DO NOT mention 8-character alphanumeric Node IDs or any aspect of the HTML in your response, instead refer to the content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section"). Even colors you must refer by name (e.g. "red", "blue") instead of hex code. User does not understand HTML and Node IDs.
 
             # Detailed Tool Parameters and Rules:
             {edit_tool_prompt}
@@ -173,13 +175,14 @@ def get_agent(model_name: str) -> Agent[Dependencies, str]:
     (Structured Outputs) that causes 400 errors with Claude Sonnet/Opus 4.5.
     """
     model_settings = get_model_settings(model_name)
+    truncate_processor = create_truncate_history_processor(model_name)
     return Agent(
         model_name,
         deps_type=Dependencies,
         instructions=[base_instructions],
         toolsets=[get_search_toolset(model_name), get_document_toolset(model_name)],
         model_settings=model_settings,
-        history_processors=[fix_tool_calls],
+        history_processors=[truncate_processor, fix_tool_calls],
     )
 
 

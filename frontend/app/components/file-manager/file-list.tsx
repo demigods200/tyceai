@@ -46,17 +46,17 @@ function FileList() {
   }, [pathname])
 
   // Use a single selector with shallow comparison to prevent unnecessary re-renders
-  const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection } = useFileStore(
+  const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection, sort, setSort } = useFileStore(
     useShallow((state) => ({
       selection: state.selection,
       setSelection: state.setSelection,
       draggedFiles: state.draggedFiles,
       setDraggedFiles: state.setDraggedFiles,
       clearSelection: state.clearSelection,
+      sort: state.sort,
+      setSort: state.setSort,
     })),
   )
-
-  const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [rightClickedFile, setRightClickedFile] = useState<S3File | undefined>()
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
   const isDraggingFiles = Boolean(draggedFiles && draggedFiles.length > 0)
@@ -245,7 +245,7 @@ function FileList() {
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
               onClick={() => {
-                setSort((old) => ({ name: old.name === "desc" ? "asc" : "desc" }))
+                setSort((oldSort) => ({ name: oldSort.name === "desc" ? "asc" : "desc" }))
               }}>
               Name
               {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
@@ -254,7 +254,7 @@ function FileList() {
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
               onClick={() => {
-                setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
+                setSort((oldSort) => ({ updateDate: oldSort.updateDate === "desc" ? "asc" : "desc" }))
               }}>
               Last updated
               {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}

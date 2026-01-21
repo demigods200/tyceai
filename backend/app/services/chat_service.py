@@ -13,11 +13,12 @@ from fastapi import HTTPException, UploadFile, status
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
+from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
+from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.tools.edit_document import edit_document_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
@@ -125,6 +126,9 @@ class ChatService:
                     return
                 messages_history = await self.prepare_message_history(chat.messages, skip_attachment=True)
 
+            # Fix orphaned tool calls (missing tool returns), handles case when user interrupted generation mid-tool-call
+            messages_history = await fix_tool_calls(messages_history)
+
             prompt = dedent(
                 """
             Based on the conversation above, generate a concise title with the following requirements:
@@ -140,11 +144,11 @@ class ChatService:
 
             messages_history.append(ModelRequest.user_text_prompt(prompt))
 
-            model_settings = OpenAIChatModelSettings(
+            model_settings = OpenAIResponsesModelSettings(
                 temperature=settings.TEMPERATURE, openai_service_tier=settings.OPENAI_SERVICE_TIER
             )
             result = await model_request(
-                OpenAIChatModel("gpt-4.1-nano"), messages_history, model_settings=model_settings
+                OpenAIResponsesModel("gpt-4.1-nano"), messages_history, model_settings=model_settings
             )
 
             title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None

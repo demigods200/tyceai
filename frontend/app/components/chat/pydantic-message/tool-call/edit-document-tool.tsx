@@ -16,7 +16,9 @@ const isLocalEnvironment =
 type EditDocumentArgs = {
   document_id: string | null
   document_path: string | null
-  edits: Edit[]
+  edit?: Edit // New format: single Edit object
+  // Legacy format for backward compatibility
+  edits?: Edit[]
 }
 
 type ViewMode = "input" | "toolcall" | "rendered"
@@ -84,8 +86,10 @@ export default function EditDocumentTool(
   })
 
   const document_id = args?.document_id
-  const edits = args?.edits || []
   const fileName = args?.document_path?.split("/").at(-1) ?? ""
+
+  // Normalize to array: support both new single edit object and legacy edits array
+  const edits: Edit[] = args?.edit ? [args.edit] : (args?.edits ?? [])
 
   // In production, hide when not last. In local dev, always show for debugging
   if (!isLast && !isLocalEnvironment) {
@@ -174,17 +178,11 @@ export default function EditDocumentTool(
                       <div className="mb-1">
                         <span className="font-semibold">Document:</span> {document_id || "New Document"}
                       </div>
-                      <div className="mb-3">
-                        <span className="font-semibold">Total Edits:</span> {edits.length}
-                      </div>
                     </div>
                     <div className="space-y-4">
                       {edits.map((edit, index) => (
-                        <div key={index} className="border-t border-gray-700 pt-3">
+                        <div key={index} className="pt-1">
                           <div className="text-xs font-mono mb-2 text-gray-400">
-                            <div className="mb-1">
-                              <span className="font-semibold">Edit {index + 1}:</span>
-                            </div>
                             <div className="mb-1">
                               <span className="font-semibold">Operation:</span> {edit.operation}
                             </div>

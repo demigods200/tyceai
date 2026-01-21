@@ -30,6 +30,7 @@ import {
 import { isServer } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
+import { usePostHog } from "posthog-js/react"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import TurndownService from "turndown"
@@ -96,6 +97,7 @@ export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
   const [mode, setMode] = useState<AgentMode>("manual")
   const token = useGoogleToken()
+  const posthog = usePostHog()
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -320,6 +322,18 @@ export default function ComposeMessage(props: Props) {
     payload.toolset_choice = args.tools
 
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
+
+    posthog?.capture("send_chat_message", {
+      tools_used: args.tools,
+      attachments_count: args.attachments.length,
+      has_document_context: addDocumentContext,
+      has_inline_context: !!inlineContext,
+      search_paths_count: args.searchPaths.length,
+      mode: mode,
+      model: selectedModel,
+      is_edit: !!editMessage,
+    })
+
     setMessage("")
     setAttachments([])
     setEditMessage(null)

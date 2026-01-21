@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 
 import { expect, test } from "../../fixtures/pages"
 import { cleanupDocuments, getBearerToken } from "../../utils/api-helpers"
+import { CRITICAL, EDITOR, REGRESSION } from "../../utils/test-groups"
 import { generateUniqueSuffix } from "../../utils/unique"
 
 const __filename = fileURLToPath(import.meta.url)
@@ -41,37 +42,41 @@ test.describe("Editor - Master Document Validation", () => {
    * - Platform-specific screenshots (Windows/Mac) are generated locally but not committed
    */
   // TODO Need to enhance to remove flakiness
-  test.skip("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
-    // Set viewport to full screen size in this test
-    await page.setViewportSize({ width: 1920, height: 1080 })
+  test.skip(
+    "Visual: Verify DOCX Import rendering with screenshots",
+    { tag: [REGRESSION, EDITOR, CRITICAL] },
+    async ({ page, editorPage, documentsPage }) => {
+      // Set viewport to full screen size in this test
+      await page.setViewportSize({ width: 1920, height: 1080 })
 
-    const masterDoc = "Master_Test_Document_Word.docx"
-    const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
+      const masterDoc = "Master_Test_Document_Word.docx"
+      const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
 
-    // Open new document and import file
-    await documentsPage.navigate()
-    await documentsPage.sidebar.openNewDocument()
-    await editorPage.waitForPageLoad()
-    await editorPage.editor.click()
+      // Open new document and import file
+      await documentsPage.navigate()
+      await documentsPage.sidebar.openNewDocument()
+      await editorPage.waitForPageLoad()
+      await editorPage.editor.click()
 
-    // Import file using File menu
-    await editorPage.importFileFromMenu(testFilePath)
+      // Import file using File menu
+      await editorPage.importFileFromMenu(testFilePath)
 
-    // Wait for document content to be visible
-    await editorPage.verifyEditorContains("MASTER TEST DOCUMENT FOR EDITOR VALIDATION")
-    await editorPage.verifyEditorContains("Appendix A")
+      // Wait for document content to be visible
+      await editorPage.verifyEditorContains("MASTER TEST DOCUMENT FOR EDITOR VALIDATION")
+      await editorPage.verifyEditorContains("Appendix A")
 
-    // Rename document to unique name for cleanup
-    const uniqueSuffix = generateUniqueSuffix()
-    const uniqueDocName = `Master_Test_Document_Word_${uniqueSuffix}`
-    await editorPage.renameCurrentTab(uniqueDocName)
-    uploadedDocuments.push(`${uniqueDocName}.tc`)
+      // Rename document to unique name for cleanup
+      const uniqueSuffix = generateUniqueSuffix()
+      const uniqueDocName = `Master_Test_Document_Word_${uniqueSuffix}`
+      await editorPage.renameCurrentTab(uniqueDocName)
+      uploadedDocuments.push(`${uniqueDocName}.tc`)
 
-    // Take scrolling screenshots of the document
-    await editorPage.takeAndAssertScrollingScreenshots("master-doc-viewport")
-  })
+      // Take scrolling screenshots of the document
+      await editorPage.takeAndAssertScrollingScreenshots("master-doc-viewport")
+    },
+  )
 
-  test("Verify DOCX file export", async ({ editorPage, documentsPage }) => {
+  test("Verify DOCX file export", { tag: [REGRESSION, EDITOR, CRITICAL] }, async ({ editorPage, documentsPage }) => {
     const masterDoc = "Master_Test_Document_Word_Minimal.docx" // TODO: It should be tested with "Master_Test_Document_Word.docx", but it is not working at the moment. Update when fixed.
     const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
 

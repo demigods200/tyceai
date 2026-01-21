@@ -1,12 +1,13 @@
 import { test } from "../../fixtures/pages"
+import { AI_CHAT, HIGH } from "../../utils/test-groups"
 
-test.describe("AI Chat - Edit Previous Message", () => {
+test.describe("AI Chat - Edit Previous Message", { tag: [AI_CHAT] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()
   })
 
-  test("Edit previous user message and get new response", async ({ homePage, workspacePage }) => {
+  test("Edit previous user message and get new response", { tag: [AI_CHAT, HIGH] }, async ({ workspacePage }) => {
     // Send initial message about construction phases
     await workspacePage.chat.sendMessage("What are the main phases of a commercial construction project?")
     await workspacePage.chat.waitForResponseComplete()
@@ -28,7 +29,7 @@ test.describe("AI Chat - Edit Previous Message", () => {
     await workspacePage.chat.verifyAssistantMessageContains(/safety|helmet|hard hat|PPE|protective|gloves|boots/i)
   })
 
-  test("Edit message with document attachment", async ({ homePage, workspacePage }) => {
+  test("Edit message with document attachment", { tag: [AI_CHAT, HIGH] }, async ({ workspacePage }) => {
     // Add document and send message
     const documentName = "Axiom Builders - Automation.tc"
     await workspacePage.chat.addDocumentToChat(documentName)
