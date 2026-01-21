@@ -1,7 +1,7 @@
 """add organization table
 
 Revision ID: a12acf9e435e
-Revises: 8b14c84d6e1a
+Revises: 423d2aa18be1
 Create Date: 2026-01-21 01:15:00.076344
 
 """
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "a12acf9e435e"
-down_revision: Union[str, None] = "8b14c84d6e1a"
+down_revision: Union[str, None] = "423d2aa18be1"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
