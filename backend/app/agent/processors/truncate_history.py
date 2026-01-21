@@ -17,13 +17,13 @@ class ContextExceededError(Exception):
 # Context limits per model (input limit - output reserve buffer)
 MODEL_MAX_INPUT_TOKENS = {
     "claude-sonnet-4-5-20250929": 900_000,  # 1M - 100K buffer
-    "claude-haiku-4-5-20251001": 190_000,  # 200K - 10K buffer
-    "claude-opus-4-5-20251101": 190_000,  # 200K - 10K buffer
+    "claude-haiku-4-5-20251001": 188_000,  # 200K - 12K buffer
+    "claude-opus-4-5-20251101": 188_000,  # 200K - 12K buffer
     "gpt-5.1-2025-11-13": 256_000,  # 272K - 16K buffer
     "gpt-4.1-2025-04-14": 900_000,  # 1M - 100K buffer
 }
 
-DEFAULT_MAX_INPUT_TOKENS = 190_000  # Conservative default
+DEFAULT_MAX_INPUT_TOKENS = 188_000  # Conservative default
 
 
 def create_truncate_history_processor(model_name: str):
@@ -57,7 +57,7 @@ def create_truncate_history_processor(model_name: str):
         if total_tokens <= max_tokens:
             return messages  # No truncation needed
 
-        logger.info(f"Context exceeds limit for {model_name}: {total_tokens} > {max_tokens} tokens. Truncating...")
+        logger.warning(f"Context exceeds limit for {model_name}: {total_tokens} > {max_tokens} tokens. Truncating...")
 
         # Check if even the last message alone exceeds the limit - if so, we can't truncate
         last_message = messages[-1:]
