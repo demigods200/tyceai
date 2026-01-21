@@ -29,7 +29,6 @@ class S3Folder(str, Enum):
     """
 
     DOCUMENTS = "documents"
-    SHARED_DRIVES = "shared-drives"
     ATTACHMENTS = "attachments"
     ATTACHMENTS_ORIGINAL = "attachments-original"
     ATTACHMENTS_EXTRACTED = "attachments-extracted"

@@ -2,6 +2,7 @@
 
 from fastapi import HTTPException
 
+from app.models.knowledge_base_document import KBVirtualPath
 from app.models.s3 import S3Folder
 
 # TODO: SECURITY - This blocklist approach is a temporary solution
@@ -268,7 +269,7 @@ def validate_team_drive_access(email: str | None, path: str) -> None:
     Raises:
         HTTPException: 403 if user with public domain tries to access shared-drives
     """
-    if path.startswith(S3Folder.SHARED_DRIVES) and is_public_email_domain(email):
+    if path.startswith(KBVirtualPath.SHARED_DRIVES) and is_public_email_domain(email):
         raise HTTPException(
             status_code=403,
             detail="Users with public email domains cannot upload to shared drives. Please use a company email address.",

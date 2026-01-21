@@ -22,6 +22,7 @@ from app.models.knowledge_base_document import (
     CreateFolderResponse,
     DownloadDocumentRequest,
     FailedPath,
+    KBVirtualPath,
     ListByPathResponse,
     ListDocumentsResponse,
     ListDocumentsSortBy,
@@ -88,8 +89,8 @@ def validate_documents_path(path: str, allowed_parent_folder: str | None = None)
 
     # Determine allowed parent folder if not specified
     if allowed_parent_folder is None:
-        if path_str.startswith(S3Folder.SHARED_DRIVES):
-            allowed_parent_folder = S3Folder.SHARED_DRIVES.value
+        if path_str.startswith(KBVirtualPath.SHARED_DRIVES):
+            allowed_parent_folder = KBVirtualPath.SHARED_DRIVES.value
         else:
             allowed_parent_folder = S3Folder.DOCUMENTS.value
 
@@ -107,8 +108,8 @@ async def generate_presigned_upload_url(request: PresignedUploadRequest, current
     # Determine allowed parent folder based on path or destination
     if request.destination == "attachments":
         allowed_parent_folder = S3Folder.ATTACHMENTS.value
-    elif request.path.startswith(S3Folder.SHARED_DRIVES):
-        allowed_parent_folder = S3Folder.SHARED_DRIVES.value
+    elif request.path.startswith(KBVirtualPath.SHARED_DRIVES):
+        allowed_parent_folder = KBVirtualPath.SHARED_DRIVES.value
         validate_team_drive_access(current_user.email, request.path)
     else:
         allowed_parent_folder = S3Folder.DOCUMENTS.value
@@ -141,8 +142,8 @@ async def create_document_from_s3(
     # Determine allowed parent folder based on path or destination
     if request.destination == "attachments":
         allowed_parent_folder = S3Folder.ATTACHMENTS.value
-    elif request.path.startswith(S3Folder.SHARED_DRIVES):
-        allowed_parent_folder = S3Folder.SHARED_DRIVES.value
+    elif request.path.startswith(KBVirtualPath.SHARED_DRIVES):
+        allowed_parent_folder = KBVirtualPath.SHARED_DRIVES.value
         validate_team_drive_access(current_user.email, request.path)
     else:
         allowed_parent_folder = S3Folder.DOCUMENTS.value
@@ -349,7 +350,9 @@ async def list_documents(
     if path:
         # Determine allowed parent folder based on path
         allowed_parent = (
-            S3Folder.SHARED_DRIVES.value if path.startswith(S3Folder.SHARED_DRIVES) else S3Folder.DOCUMENTS.value
+            KBVirtualPath.SHARED_DRIVES.value
+            if path.startswith(KBVirtualPath.SHARED_DRIVES)
+            else S3Folder.DOCUMENTS.value
         )
         path = validate_documents_path(path, allowed_parent_folder=allowed_parent)
 
