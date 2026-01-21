@@ -1,5 +1,9 @@
 """Email utility functions."""
 
+from fastapi import HTTPException
+
+from app.models.s3 import S3Folder
+
 # TODO: SECURITY - This blocklist approach is a temporary solution
 # This list is not exhaustive and will never be complete. There are thousands of public email domain variants
 # across different countries and new providers are constantly emerging.
@@ -264,9 +268,7 @@ def validate_team_drive_access(email: str | None, path: str) -> None:
     Raises:
         HTTPException: 403 if user with public domain tries to access shared-drives
     """
-    from fastapi import HTTPException
-
-    if path.startswith("shared-drives") and is_public_email_domain(email):
+    if path.startswith(S3Folder.SHARED_DRIVES) and is_public_email_domain(email):
         raise HTTPException(
             status_code=403,
             detail="Users with public email domains cannot upload to shared drives. Please use a company email address.",

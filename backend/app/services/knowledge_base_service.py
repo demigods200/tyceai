@@ -573,7 +573,7 @@ class KnowledgeBaseService:
 
         async with get_db_session() as session:
             # Check if any shared-drives paths exist, get or create organization once
-            has_shared_drives = any(path.startswith("shared-drives") for path in paths_to_create)
+            has_shared_drives = any(path.startswith(S3Folder.SHARED_DRIVES) for path in paths_to_create)
             organization_id = None
 
             if has_shared_drives and user_email:
@@ -621,7 +621,7 @@ class KnowledgeBaseService:
         iterations = 0
 
         # Build list of all folder paths that need to exist
-        root_path = Path("shared-drives") if is_shared_drive else Path(S3Folder.DOCUMENTS.value)
+        root_path = Path(S3Folder.SHARED_DRIVES.value) if is_shared_drive else Path(S3Folder.DOCUMENTS.value)
         current_path = path_obj
         while current_path != root_path:
             iterations += 1
