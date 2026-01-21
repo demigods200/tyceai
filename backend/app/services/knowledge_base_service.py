@@ -101,9 +101,9 @@ class KnowledgeBaseService:
         )
 
         # On conflict (domain already exists), do nothing and return the existing row
-        stmt = stmt.on_conflict_do_nothing(index_elements=["domain"]).returning(  # Unique constraint on domain column
-            Organization
-        )
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=[func.lower(Organization.domain)]  # Match the functional index on lower(domain)
+        ).returning(Organization)
 
         result = await session.execute(stmt)
         org = result.scalar_one_or_none()
