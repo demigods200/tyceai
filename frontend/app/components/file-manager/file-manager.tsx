@@ -149,7 +149,10 @@ export default function FileManager() {
             Search Results
           </div>
         ) : isRootLevel ? (
-          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">Files</div>
+          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
+            <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+            <span>Documents</span>
+          </div>
         ) : (
           <Breadcrumbs
             path={currentPath}
@@ -365,6 +368,7 @@ type BreadcrumbsProps = {
 }
 
 function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) {
+  const navigate = useNavigate()
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const isDragging = draggedFiles && draggedFiles.length > 0
 
@@ -410,7 +414,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
     onDrop?.(targetPathArray.join("/"))
   }
 
-  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "My Documents"
+  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "Personal"
 
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
@@ -418,14 +422,27 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
         data-testid="home-button-in-breadcrumbs"
         variant="ghost"
         size="icon"
-        className={cn("size-9 cursor-pointer", dragOverIndex === 0 && "bg-primary/20")}
-        onClick={() => setPath([path.at(0)!])}
+        className={cn("size-9 cursor-pointer")}
+        onClick={() => navigate("/files")}>
+        <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+      </Button>
+      <IconChevronsRight className="size-6 stroke-[1.5]" />
+      <Button
+        variant="link"
+        size="sm"
+        className={cn("font-semibold text-base w-min px-1 rounded", dragOverIndex === 0 && "bg-primary/20")}
+        onClick={() => {
+          if (path[0] === "shared-drives") {
+            navigate("/files/shared-drives")
+          } else {
+            navigate("/files?view=documents")
+          }
+        }}
         onDragOver={(e) => handleDragOver(e, [path[0]], 0)}
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDrop(e, [path[0]])}>
-        <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+        {rootLabel}
       </Button>
-      {path.length === 1 && <span className="ml-2">{rootLabel}</span>}
       {path.length > 5 && (
         <>
           <IconChevronsRight className="size-6 stroke-[1.5]" />
