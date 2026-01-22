@@ -62,7 +62,7 @@ export default function TiptapEditor({ children, className }: { children?: React
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: {
-        class: "focus:outline-hidden max-w-full h-full",
+        class: "focus:outline-hidden max-w-full h-full relative",
         spellCheck: "false",
       },
       // Overriding Prosemirror events to allow selection while editable=false
@@ -105,7 +105,7 @@ export default function TiptapEditor({ children, className }: { children?: React
                     id="tiptap-editor"
                     data-testid="editor"
                     editor={currentEditor}
-                    className={cn("flex flex-col items-center max-w-full relative", className)}
+                    className={cn("flex flex-col items-center max-w-full", className)}
                   />
                 )}
               </EditorConsumer>

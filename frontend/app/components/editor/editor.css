@@ -8,7 +8,6 @@
 #tiptap-editor,
 .editor-ui {
   .ProseMirror {
-    background-color: white;
     font-family: "Arial";
     /* default tab size of word */
     tab-size: 0.5in;
@@ -33,6 +32,11 @@
         display: revert;
       }
 
+      & *:not(.hover-actions, .hover-actions > *) {
+        color: var(--insert-fg-color) !important;
+        background-color: var(--insert-bg-color);
+      }
+
       span.ProseMirror-widget {
         display: none;
       }
@@ -44,10 +48,15 @@
 
     del,
     [data-node-deletion] {
-      display: grid;
+      display: inline;
       color: var(--delete-fg-color);
       background-color: var(--delete-bg-color);
       text-decoration: none;
+
+      & *:not(.hover-actions) {
+        color: var(--delete-fg-color) !important;
+        background-color: var(--delete-bg-color);
+      }
 
       & *:not(table, .hover-actions) {
         display: revert;
