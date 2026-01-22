@@ -52,6 +52,7 @@ class ChatService:
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
         self.kb_service = KnowledgeBaseService()
+        self.file_extraction = FileExtraction()
         self.search_chunks_limit = search_chunks_limit
 
     @deprecated
@@ -407,8 +408,7 @@ class ChatService:
             if content:
                 return content
 
-        kb_service = KnowledgeBaseService()
-        document_path, document_bytes = await kb_service.get_document_content(
+        document_path, document_bytes = await self.kb_service.get_document_content(
             user_id=uuid.UUID(self.current_user.id),
             document_id=str(chat_request.document_id),
         )
@@ -419,8 +419,7 @@ class ChatService:
         if document_path.endswith(".pdf"):
             return BinaryContent(data=document_bytes, media_type="application/pdf")
         else:
-            file_extraction = FileExtraction()
-            context = await file_extraction.extract_html(upload_file)
+            context = await self.file_extraction.extract_html(upload_file)
             return format_as_xml(
                 {
                     "id": chat_request.document_id,
