@@ -3,11 +3,8 @@ import { useNavigate } from "react-router"
 
 import { cn } from "@/lib/utils"
 
-type RootFolderViewProps = {
-  navigate: ReturnType<typeof useNavigate>
-}
-
-export default function RootFolderView({ navigate }: RootFolderViewProps) {
+export default function RootFolderView() {
+  const navigate = useNavigate()
   return (
     <main>
       <div
