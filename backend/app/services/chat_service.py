@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 from textwrap import dedent
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Literal, Optional
 
 import sentry_sdk
 from deprecation import deprecated
@@ -25,17 +25,10 @@ from app.config import settings
 from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import Attachment, UserMessage
-from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
+from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse
 from app.services.file_extraction_service import FileExtraction
-from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.utils.constants import (
-    CONTEXT_PROMPT,
-    CURRENT_DOCUMENT,
-    INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT,
-    TOOL_USE_INSTRUCTIONS,
-    USER_INSTRUCTIONS,
-)
+from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, TOOL_USE_INSTRUCTIONS, USER_INSTRUCTIONS
 from app.utils.documents import image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
@@ -414,9 +407,8 @@ class ChatService:
             if content:
                 return content
 
-        semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
-        ingestion_service = IngestionService(semaphore)
-        document_path, document_bytes = await ingestion_service.get_document_content(
+        kb_service = KnowledgeBaseService()
+        document_path, document_bytes = await kb_service.get_document_content(
             user_id=uuid.UUID(self.current_user.id),
             document_id=str(chat_request.document_id),
         )
@@ -427,7 +419,8 @@ class ChatService:
         if document_path.endswith(".pdf"):
             return BinaryContent(data=document_bytes, media_type="application/pdf")
         else:
-            context = await ingestion_service.file_extraction.extract_html(upload_file)
+            file_extraction = FileExtraction()
+            context = await file_extraction.extract_html(upload_file)
             return format_as_xml(
                 {
                     "id": chat_request.document_id,
