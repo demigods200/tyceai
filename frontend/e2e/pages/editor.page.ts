@@ -143,6 +143,17 @@ export class EditorPage {
     }
   }
 
+  async selectLinesDown(numberOfLines: number) {
+    await this.editor.click()
+    for (let i = 0; i < numberOfLines; i++) {
+      await this.page.keyboard.press("Shift+ArrowDown")
+    }
+  }
+
+  async deleteSelectedContent() {
+    await this.page.keyboard.press("Delete")
+  }
+
   async clickMenuItem(menuItem: string) {
     await this.page.getByRole("menuitem", { name: menuItem }).click()
   }

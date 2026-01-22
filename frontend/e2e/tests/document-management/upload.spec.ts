@@ -218,4 +218,59 @@ test.describe("Document Management - Upload - Async tests", () => {
     await documentsPage.verifyUploadProgressCompleted(1)
     await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
   })
+
+  test(
+    "Upload file with reduced file size",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ documentsPage, editorPage }) => {
+      const originalFileName = "GHG_Assessment_RFP Questionnaire.docx"
+      const originalFilePath = path.join(__dirname, "../../data/test-files", originalFileName)
+      uploadedDocuments.push(documentsPage.validateDocumentFileName(originalFileName))
+
+      // Navigate to Documents page
+      await documentsPage.navigate()
+
+      // Upload the original file
+      await documentsPage.uploadFile(originalFilePath)
+
+      // Verify the file is uploaded successfully
+      await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompletedForDocument(
+        documentsPage.validateDocumentFileName(originalFileName),
+      )
+
+      // Open the newly uploaded document
+      await documentsPage.page
+        .getByRole("listitem")
+        .filter({ hasText: documentsPage.validateDocumentFileName(originalFileName) })
+        .first()
+        .dblclick()
+      await editorPage.waitForPageLoad()
+
+      // Delete some content by selecting 3 lines down and pressing Delete
+      await editorPage.selectLinesDown(3)
+      await editorPage.deleteSelectedContent()
+      await editorPage.page.waitForTimeout(10 * 1000)
+
+      // Download the file as .docx
+      const download = await editorPage.exportFileFromMenu()
+
+      // Wait for download to complete and get the path
+      const downloadPath = await download.path()
+      const downloadedFileName = download.suggestedFilename()
+
+      // Add downloaded file to cleanup list
+      uploadedDocuments.push(documentsPage.validateDocumentFileName(downloadedFileName))
+
+      // Navigate to Documents page
+      await documentsPage.navigate()
+
+      // Upload the downloaded file
+      await documentsPage.uploadFile(downloadPath!)
+
+      // Verify that file is uploaded successfully
+      await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyDocumentsExists([downloadedFileName])
+    },
+  )
 })
