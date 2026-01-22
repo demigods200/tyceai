@@ -240,26 +240,22 @@ test.describe("Document Management - Upload - Async tests", () => {
       )
 
       // Open the newly uploaded document
-      await documentsPage.page
-        .getByRole("listitem")
-        .filter({ hasText: documentsPage.validateDocumentFileName(originalFileName) })
-        .first()
-        .dblclick()
+      await documentsPage.chooseDocument(documentsPage.validateDocumentFileName(originalFileName))
       await editorPage.waitForPageLoad()
 
       // Delete some content by selecting 3 lines down and pressing Delete
       await editorPage.selectLinesDown(3)
       await editorPage.deleteSelectedContent()
-      await editorPage.page.waitForTimeout(10 * 1000)
 
       // Download the file as .docx
       const download = await editorPage.exportFileFromMenu()
 
-      // Wait for download to complete and get the path
+      // Verify the file is exported successfully
+      await editorPage.verifyExportingIsFinished()
+
+      // Get the path and filename of the downloaded file
       const downloadPath = await download.path()
       const downloadedFileName = download.suggestedFilename()
-
-      // Add downloaded file to cleanup list
       uploadedDocuments.push(documentsPage.validateDocumentFileName(downloadedFileName))
 
       // Navigate to Documents page
@@ -270,6 +266,9 @@ test.describe("Document Management - Upload - Async tests", () => {
 
       // Verify that file is uploaded successfully
       await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompletedForDocument(downloadedFileName)
+
+      // Verify the file is uploaded successfully
       await documentsPage.verifyDocumentsExists([downloadedFileName])
     },
   )
