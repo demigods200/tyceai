@@ -4,7 +4,7 @@ import { convertCSSUnits } from "@/lib/docx/utils"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
-    fontSize: {
+    customFontSize: {
       /**
        * Add spacing before and after paragraph
        * @example editor.commands.setFontSize()
@@ -20,20 +20,12 @@ declare module "@tiptap/core" {
 }
 
 const FontSize = Extension.create({
-  name: "fontSize",
+  name: "customFontSize",
 
   addOptions() {
     return {
       types: ["textStyle"],
     }
-  },
-
-  parseHTML() {
-    return [
-      {
-        style: "font-size",
-      },
-    ]
   },
 
   addGlobalAttributes() {

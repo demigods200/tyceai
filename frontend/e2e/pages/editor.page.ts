@@ -295,4 +295,31 @@ export class EditorPage {
       await this.page.waitForTimeout(800)
     }
   }
+
+  async applyAlignmentFromMenu(alignment: string) {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Alignment")
+    await this.page.getByRole("menuitem", { name: alignment }).click()
+  }
+
+  async verifyAlignmentStyleExists(text: string, alignment: string) {
+    await expect(this.editor.locator(`p[style*='text-align: ${alignment}']`, { hasText: text }).first()).toBeVisible()
+  }
+
+  async pressEnterOnEditor() {
+    await this.editor.click()
+    await this.page.keyboard.press("Enter")
+  }
+
+  async applyBulletFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Bullet and numbering")
+    await this.page.getByRole("menuitem", { name: "Bullet List" }).click()
+  }
+
+  async applyNumberingFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Bullet and numbering")
+    await this.page.getByRole("menuitem", { name: "Ordered List" }).click()
+  }
 }

@@ -129,6 +129,7 @@ async def upload_onboarding_documents(db_user):
                 user_id=user_id,
                 folder_path=folder_path,
                 file=upload_file,
+                user_email=db_user.email,
             )
             logger.info(
                 f"Uploaded and scheduled ingestion for onboarding file: {key} -> {document.id} ({document.virtual_path})"

@@ -98,7 +98,7 @@ export default function Ruler() {
       const node = $anchor.node($anchor.depth)
       const parentNode = $anchor.node($anchor.depth - 1)
 
-      const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild?.attrs ?? {} // in cms
+      const { marginLeft, marginRight, pageWidth } = editor.state.doc.attrs ?? {} // in cms
       let firstLineIndent = 0,
         leftIndent = 0,
         rightIndent = 0 // in pts

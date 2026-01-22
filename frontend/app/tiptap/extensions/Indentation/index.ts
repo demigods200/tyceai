@@ -50,20 +50,6 @@ const Indentation = Extension.create({
     }
   },
 
-  parseHTML() {
-    return [
-      {
-        style: "text-indent",
-      },
-      {
-        style: "margin-left",
-      },
-      {
-        style: "margin-right",
-      },
-    ]
-  },
-
   addGlobalAttributes() {
     // List Item cannot have right indent otherwise all the nested lists will be squished
     // So we apply right indent on the paragraph that's inside the List Item
@@ -186,7 +172,7 @@ const Indentation = Extension.create({
 
               function applyIndents(node: Node | null, pos: number) {
                 if (["paragraph", "heading", "listItem"].includes(node?.type.name ?? "")) {
-                  const parentNode = state.doc.nodeAt(pos - 1)
+                  const parentNode = state.doc.nodeAt(pos)
                   if (parentNode?.type.name === "listItem") {
                     // set right indent of paragraph
                     tr = setIndentAttr(tr, pos, { rightIndent: options.rightIndent })

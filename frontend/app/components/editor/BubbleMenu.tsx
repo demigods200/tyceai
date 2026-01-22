@@ -1,4 +1,5 @@
-import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor } from "@tiptap/react"
+import { BubbleMenu as TiptapBubbleMenu } from "@tiptap/react/menus"
 import { getMatchHighlights } from "prosemirror-search"
 import { useNavigate, useSearchParams } from "react-router"
 
@@ -19,21 +20,20 @@ export default function BubbleMenu() {
   return (
     <TiptapBubbleMenu
       editor={editor}
-      tippyOptions={{
-        offset() {
+      options={{
+        offset: () => {
           const { $to } = editor.state.selection
           if ($to.parentOffset === 0) {
             // if only node's starting boundary is selected then we need to use node's beforeSpacing(marginTop)
             // as offset so bubble menu is nearby actually selected node
             const y = ptToPixels($to.node().attrs.beforeSpacing ?? 0) + 10
-            return [0, -y]
+            return 10 - y
           }
-          return [0, 10]
+          return 10
         },
-        appendTo: document.body,
         placement: "bottom",
-        zIndex: 50,
       }}
+      appendTo={() => document.getElementById("tiptap-editor")!}
       shouldShow={(props) => {
         const activeSearch = getMatchHighlights(props.state)
         const [decor] = activeSearch.find(props.from, props.to)

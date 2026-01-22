@@ -212,4 +212,87 @@ test.describe("Editor - Master Document Formatting", () => {
       await editorPage.verifyEditorScreenshot("formatting-clear-formatting.png")
     },
   )
+
+  test(
+    "Formatting on Master Document - Alignment formatting",
+    { tag: [REGRESSION, EDITOR, MEDIUM] },
+    async ({ homePage, editorPage }) => {
+      // Click 'New document' from home page
+      await homePage.createNewDocument()
+      await editorPage.waitForPageLoad()
+
+      // Rename document for cleanup
+      const uniqueSuffix = generateUniqueSuffix()
+      const uniqueDocName = `Formatting_Alignment_${uniqueSuffix}`
+      await editorPage.renameCurrentTab(uniqueDocName)
+      await editorPage.verifyCurrentActiveTabByName(uniqueDocName)
+      uploadedDocuments.push(`${uniqueDocName}.tc`)
+
+      // 1. Align left formatting
+      await editorPage.typeInEditor(testText)
+      await editorPage.applyAlignmentFromMenu("Left")
+
+      // 2. Align center formatting
+      await editorPage.pressEnterOnEditor()
+      await editorPage.typeInEditor(testText)
+      await editorPage.applyAlignmentFromMenu("Center")
+
+      // 3. Align right formatting
+      await editorPage.pressEnterOnEditor()
+      await editorPage.typeInEditor(testText)
+      await editorPage.applyAlignmentFromMenu("Right")
+
+      // 4. Align justify formatting
+      await editorPage.pressEnterOnEditor()
+      await editorPage.typeInEditor(testText)
+      await editorPage.applyAlignmentFromMenu("Justify")
+
+      // Verify all alignment styles exist
+      await editorPage.verifyAlignmentStyleExists(testText, "left")
+      await editorPage.verifyAlignmentStyleExists(testText, "center")
+      await editorPage.verifyAlignmentStyleExists(testText, "right")
+      await editorPage.verifyAlignmentStyleExists(testText, "justify")
+
+      // Visual regression: Compare screenshot of editor with all alignment styles applied
+      // Note: Baseline screenshots must be generated on Linux for CI compatibility,
+      // for other OSes, please run with --update-snapshots first to generate the screenshots for the current OS.
+      await editorPage.verifyEditorScreenshot("formatting-alignment-styles.png")
+    },
+  )
+
+  test(
+    "Formatting on Master Document - Bullet and numbering formatting",
+    { tag: [REGRESSION, EDITOR, MEDIUM] },
+    async ({ homePage, editorPage }) => {
+      // Click 'New document' from home page
+      await homePage.createNewDocument()
+      await editorPage.waitForPageLoad()
+
+      // Rename document for cleanup
+      const uniqueSuffix = generateUniqueSuffix()
+      const uniqueDocName = `Formatting_Bullet_Numbering_${uniqueSuffix}`
+      await editorPage.renameCurrentTab(uniqueDocName)
+      await editorPage.verifyCurrentActiveTabByName(uniqueDocName)
+      uploadedDocuments.push(`${uniqueDocName}.tc`)
+
+      // 1. Bullet formatting
+      await editorPage.typeInEditor(testText)
+      await editorPage.selectLastTypedText(testText)
+      await editorPage.applyBulletFromMenu()
+
+      // Escape from the list
+      await editorPage.pressEnterOnEditor()
+
+      // 2. Numbering formatting
+      await editorPage.pressEnterOnEditor()
+      await editorPage.typeInEditor(testText)
+      await editorPage.selectLastTypedText(testText)
+      await editorPage.applyNumberingFromMenu()
+
+      // Visual regression: Compare screenshot of editor with all bullet and numbering styles applied
+      // Note: Baseline screenshots must be generated on Linux for CI compatibility,
+      // for other OSes, please run with --update-snapshots first to generate the screenshots for the current OS.
+      await editorPage.verifyEditorScreenshot("formatting-bullet-numbering-styles.png")
+    },
+  )
 })

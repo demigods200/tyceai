@@ -8,6 +8,14 @@ import type { CellAttrs } from "./col-resize-plugin"
 export default class ExtendedTableView extends TableView {
   constructor(node: Node, defaultCellMinWidth: number) {
     super(node, defaultCellMinWidth)
+    this.dom =
+      (document.getElementById("tiptap-editor")?.firstElementChild as HTMLDivElement) || document.createElement("div")
+    // this.dom.className = 'tableWrapper';
+    this.table = document.createElement("table")
+    this.table.style.setProperty("--default-cell-min-width", `${defaultCellMinWidth}px`)
+    // this.colgroup = this.table.appendChild(document.createElement('colgroup'));
+    updateColumnsOnResize(node, this.colgroup, this.table, defaultCellMinWidth)
+    this.contentDOM = this.table as any
     this.updateTableAttrs(node.attrs)
   }
 

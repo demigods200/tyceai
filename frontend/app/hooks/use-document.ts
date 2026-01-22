@@ -159,7 +159,7 @@ export default function useDocument() {
 
         editor?.setEditable(!nowCurrentTab.readonly, false)
         const pendingContent = tabContentRef.current.get(nowCurrentTab.id)
-        editor?.commands.setContent(pendingContent, false)
+        editor?.commands.setContent(pendingContent, { emitUpdate: false })
         setDocumentStatus({ status: "loaded" })
         updateFileList(nowCurrentTab.metadata)
       }, 0)
@@ -169,7 +169,7 @@ export default function useDocument() {
     // Only clear editor if we're sure this is a new document (no documentId)
     if (!currentTab?.documentId) {
       editor?.setEditable(true, false)
-      editor?.commands.setContent("", true)
+      editor?.commands.setContent("", { emitUpdate: true })
       editor?.view.updateState(EditorState.create(editor.state))
       return setDocumentStatus({ status: "loaded" })
     }
@@ -179,7 +179,7 @@ export default function useDocument() {
       return
     }
 
-    let documentContent = ""
+    let documentContent: Record<string, any> | undefined = undefined
 
     try {
       const documentResponse = await ky(currentTab.metadata.url, { signal: abortController.current.signal })
@@ -214,8 +214,20 @@ export default function useDocument() {
     // Only set content if we successfully loaded it
     if (editor) {
       editor?.setEditable(!currentTab.readonly, false)
-      editor?.commands.setContent(documentContent, false)
+      editor?.commands.setContent(documentContent ?? {}, { emitUpdate: false })
       editor?.view.updateState(EditorState.create(editor.state))
+      if (documentContent) {
+        // HACK: Doc attrs are not loaded directly from JSON. Try to find why.
+        const {
+          marginTop: top,
+          marginBottom: bottom,
+          marginLeft: left,
+          marginRight: right,
+          pageHeight,
+          pageWidth,
+        } = documentContent.attrs
+        editor?.chain().setMargin({ top, bottom, left, right }).setPageSize(pageHeight, pageWidth).run()
+      }
     }
 
     setDocumentStatus({ status: "loaded" })

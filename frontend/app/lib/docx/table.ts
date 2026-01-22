@@ -18,7 +18,7 @@ function getBorder(
   }
 
   return {
-    size: size ? parseInt(size) * 8 : undefined,
+    size: size ? size * 8 : undefined,
     style: style === "solid" ? "single" : style,
     color: color ? (color === "auto" ? color : color) : "#000000",
   }

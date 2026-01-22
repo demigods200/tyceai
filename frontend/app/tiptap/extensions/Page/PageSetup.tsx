@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import type { Margins } from "../TiptapPages/types"
 
 export default function PageSetup() {
   const { editor } = useCurrentEditor()
@@ -11,7 +12,8 @@ export default function PageSetup() {
     useEditorState({
       editor,
       selector({ editor }) {
-        return editor?.getAttributes("page") ?? {}
+        console.log({ attrs: editor?.state.doc.attrs })
+        return editor?.state.doc.attrs ?? {}
       },
     }) ?? {}
 
@@ -20,11 +22,15 @@ export default function PageSetup() {
       onSubmit={(e) => {
         e.preventDefault()
         const formData = new FormData(e.currentTarget)
-        const data: Record<string, number> = {}
+        const data: Partial<Margins> = {}
         for (const [key, val] of formData.entries()) {
-          data[key] = +val.toString()
+          data[key as keyof Margins] = +val.toString()
         }
-        editor?.chain().focus().updatePadding(data).run()
+        editor
+          ?.chain()
+          .focus()
+          .setMargin(data as Margins)
+          .run()
       }}>
       <DialogHeader>
         <DialogTitle>Page Setup</DialogTitle>
@@ -33,19 +39,19 @@ export default function PageSetup() {
       <div className="flex gap-4 p-4">
         <div className="grid items-center gap-4">
           <Label htmlFor="marginTop">Top</Label>
-          <Input id="marginTop" name="marginTop" defaultValue={defaultValues.marginTop} />
+          <Input id="marginTop" name="top" defaultValue={defaultValues.marginTop} />
         </div>
         <div className="grid items-center gap-4">
           <Label htmlFor="marginBottom">Bottom</Label>
-          <Input id="marginBottom" name="marginBottom" defaultValue={defaultValues.marginBottom} />
+          <Input id="marginBottom" name="bottom" defaultValue={defaultValues.marginBottom} />
         </div>
         <div className="grid items-center gap-4">
           <Label htmlFor="marginLeft">Left</Label>
-          <Input id="marginLeft" name="marginLeft" defaultValue={defaultValues.marginLeft} />
+          <Input id="marginLeft" name="left" defaultValue={defaultValues.marginLeft} />
         </div>
         <div className="grid items-center gap-4">
           <Label htmlFor="marginRight">Right</Label>
-          <Input id="marginRight" name="marginRight" defaultValue={defaultValues.marginRight} />
+          <Input id="marginRight" name="right" defaultValue={defaultValues.marginRight} />
         </div>
       </div>
       <DialogFooter>

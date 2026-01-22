@@ -5,7 +5,7 @@ from fastapi import UploadFile
 from google.auth.exceptions import RefreshError
 from sqlalchemy import delete, select
 
-from app.db.models import FileImportProgress, GoogleDriveCreds
+from app.db.models import FileImportProgress, GoogleDriveCreds, User
 from app.db.session import get_db_session
 from app.models.drive import ImportedFile
 from app.models.s3 import S3Folder
@@ -35,6 +35,10 @@ async def download_and_upload(
             if progress.status == "canceled":
                 await session.delete(progress)
                 return
+
+            # Fetch user email for organization assignment
+            user = await session.get(User, progress.user_id)
+            user_email = user.email if user else None
 
             drive_file = ImportedFile.model_validate(progress.total_files[0])
 
@@ -71,6 +75,7 @@ async def download_and_upload(
                         user_id=progress.user_id,
                         folder_path=file_to_import.file_path,
                         file=upload_file,
+                        user_email=user_email,
                     )
                     progress.imported_files = [*progress.imported_files, file_to_import.file_id]
                 except Exception as e:

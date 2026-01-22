@@ -22,6 +22,7 @@ from app.models.knowledge_base_document import (
     CreateFolderResponse,
     DownloadDocumentRequest,
     FailedPath,
+    KBVirtualPath,
     ListByPathResponse,
     ListDocumentsResponse,
     ListDocumentsSortBy,
@@ -35,6 +36,7 @@ from app.models.knowledge_base_document import (
 )
 from app.models.s3 import Document, S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.email import validate_team_drive_access
 from app.utils.s3 import bucket
 from app.utils.users import DBUser
 
@@ -43,12 +45,12 @@ router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes
 logger = logging.getLogger(__name__)
 
 
-def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOCUMENTS.value) -> str:
+def validate_documents_path(path: str, allowed_parent_folder: str | None = None) -> str:
     """
     Validate and normalize a knowledge base path.
 
     This function ensures that:
-    1. The path is within the allowed parent folder
+    1. The path is within the allowed parent folder (documents or shared-drives)
     2. No path traversal attacks (../, /)
     3. Proper path normalization
     """
@@ -59,7 +61,8 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     # Check for absolute paths (security risk)
     if path.startswith("/"):
         raise HTTPException(
-            status_code=400, detail="Absolute paths are not allowed. Use relative paths within the documents folder."
+            status_code=400,
+            detail="Absolute paths are not allowed. Use relative paths within the documents or shared-drives folder.",
         )
 
     # Normalize the path
@@ -84,6 +87,13 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     if len(parts) > 20:
         raise HTTPException(status_code=400, detail="Path depth exceeds maximum of 20 levels")
 
+    # Determine allowed parent folder if not specified
+    if allowed_parent_folder is None:
+        if path_str.startswith(KBVirtualPath.SHARED_DRIVES):
+            allowed_parent_folder = KBVirtualPath.SHARED_DRIVES.value
+        else:
+            allowed_parent_folder = S3Folder.DOCUMENTS.value
+
     # Ensure path is within the allowed parent folder
     if not path_str.startswith(allowed_parent_folder):
         if path_str == "." or not path_str:
@@ -95,9 +105,15 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
 
 @router.post("/presigned-upload", response_model=PresignedUploadResponse)
 async def generate_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
-    allowed_parent_folder = (
-        S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
-    )
+    # Determine allowed parent folder based on path or destination
+    if request.destination == "attachments":
+        allowed_parent_folder = S3Folder.ATTACHMENTS.value
+    elif request.path.startswith(KBVirtualPath.SHARED_DRIVES):
+        allowed_parent_folder = KBVirtualPath.SHARED_DRIVES.value
+        validate_team_drive_access(current_user.email, request.path)
+    else:
+        allowed_parent_folder = S3Folder.DOCUMENTS.value
+
     if not S3Folder.validate_extension(request.filename, allowed_parent_folder):
         raise HTTPException(status_code=415, detail="Unsupported file format")
     validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
@@ -123,9 +139,15 @@ async def create_document_from_s3(
     session: DatabaseSession,
 ):
     """Create a database entry for a file that was uploaded directly to S3."""
-    allowed_parent_folder = (
-        S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
-    )
+    # Determine allowed parent folder based on path or destination
+    if request.destination == "attachments":
+        allowed_parent_folder = S3Folder.ATTACHMENTS.value
+    elif request.path.startswith(KBVirtualPath.SHARED_DRIVES):
+        allowed_parent_folder = KBVirtualPath.SHARED_DRIVES.value
+        validate_team_drive_access(current_user.email, request.path)
+    else:
+        allowed_parent_folder = S3Folder.DOCUMENTS.value
+
     if not S3Folder.validate_extension(request.filename, allowed_parent_folder):
         raise HTTPException(status_code=415, detail="Unsupported file format")
     validated_path = validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
@@ -135,6 +157,7 @@ async def create_document_from_s3(
             user_id=current_user.id,
             document_id=request.document_id,
             virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
+            user_email=current_user.email,
         )
         return await get_document(str(document.id), current_user, session)
     except HTTPException as e:
@@ -155,12 +178,14 @@ async def create_folder(
     """Create a folder in the knowledge base.
     If recursive=True, creates all parent folders if they don't exist."""
     validated_path = validate_documents_path(request.path)
+    validate_team_drive_access(current_user.email, validated_path)
 
     knowledge_base_service = KnowledgeBaseService()
     folder_id, virtual_path = await knowledge_base_service.create_folder(
         user_id=current_user.id,
         path=validated_path,
         recursive=request.recursive,
+        user_email=current_user.email,
     )
 
     return CreateFolderResponse(folder_id=folder_id, virtual_path=virtual_path)
@@ -177,8 +202,13 @@ async def create_bulk_folder(
     # Validate and normalize each requested path
     for raw_path in request.paths:
         try:
-            normalized_paths.append(validate_documents_path(raw_path))
+            normalized_path = validate_documents_path(raw_path)
+            validate_team_drive_access(current_user.email, normalized_path)
+            normalized_paths.append(normalized_path)
         except HTTPException as e:
+            if e.status_code == 403:
+                # Security violations should fail the entire request
+                raise e
             if e.status_code == 400:
                 failed_paths.append(FailedPath(path=raw_path, reason=str(e.detail)))
                 continue
@@ -189,6 +219,7 @@ async def create_bulk_folder(
         service_result = await knowledge_base_service.create_bulk_folders(
             user_id=current_user.id,
             folders=normalized_paths,
+            user_email=current_user.email,
         )
     except Exception as e:
         logger.error(f"Error creating bulk folder: {str(e)}", exc_info=True)
@@ -202,17 +233,21 @@ async def copy_document(current_user: DBUser, document_id: str, request: CopyDoc
     # Makes a copy in the same folder
     knowledge_base_service = KnowledgeBaseService()
     async with get_db_session() as session:
-        kb_document = await knowledge_base_service.get_document_by_id(current_user.id, session, document_id)
+        kb_document = await knowledge_base_service.get_document_by_id(
+            current_user.id, session, document_id, current_user.email
+        )
         if not kb_document:
             raise HTTPException(status_code=404, detail="Document not found")
         if kb_document.is_folder:
             raise HTTPException(status_code=400, detail="Duplicate a folder is not supported yet")
         document_content, _, _ = await knowledge_base_service.download_documents(
-            current_user.id, session, [document_id]
+            current_user.id, session, [document_id], current_user.email
         )
 
         file_path = Path(kb_document.virtual_path)
         parent = file_path.parent
+
+    validate_team_drive_access(current_user.email, str(parent))
 
     file = UploadFile(
         filename=request.new_name,
@@ -225,6 +260,7 @@ async def copy_document(current_user: DBUser, document_id: str, request: CopyDoc
         folder_path=str(parent) + "/",
         file=file,
         create_folders=False,
+        user_email=current_user.email,
     )
 
 
@@ -234,7 +270,9 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
     try:
         # 1. Delete from database first (but don't commit yet) and get S3 keys to delete
         knowledge_base_service = KnowledgeBaseService()
-        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, [document_id])
+        s3_keys_to_delete = await knowledge_base_service.delete_document(
+            session, current_user.id, [document_id], current_user.email
+        )
 
         # 3. Delete from S3
         try:
@@ -268,7 +306,9 @@ async def bulk_operation(payload: BulkDocumentOperationRequest, session: Databas
     knowledge_base_service = KnowledgeBaseService()
 
     if payload.operation == "delete":
-        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, payload.document_ids)
+        s3_keys_to_delete = await knowledge_base_service.delete_document(
+            session, current_user.id, payload.document_ids, current_user.email
+        )
         if s3_keys_to_delete:
             bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
         await session.commit()
@@ -308,7 +348,13 @@ async def list_documents(
     ] = None,
 ):
     if path:
-        path = validate_documents_path(path)
+        # Determine allowed parent folder based on path
+        allowed_parent = (
+            KBVirtualPath.SHARED_DRIVES.value
+            if path.startswith(KBVirtualPath.SHARED_DRIVES)
+            else S3Folder.DOCUMENTS.value
+        )
+        path = validate_documents_path(path, allowed_parent_folder=allowed_parent)
 
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
@@ -326,6 +372,7 @@ async def list_documents(
         include_folders=include_folders,
         include_pending=include_pending,
         query=query,
+        user_email=current_user.email,
         path=path,
         depth=depth,
         cursor=cursor,
@@ -352,6 +399,7 @@ async def list_by_path(
         path=validated_path,
         include_folders=include_folders,
         depth=depth,
+        user_email=current_user.email,
     )
 
     return ListByPathResponse(documents=documents)
@@ -367,6 +415,7 @@ async def rename_knowledge_base_document_or_folder(
     Renames a knowledge base document file (including extension) or folder by updating the database record(s).
     """
     validated_new_path = validate_documents_path(request.new_virtual_path)
+    validate_team_drive_access(current_user.email, validated_new_path)
 
     knowledge_base_service = KnowledgeBaseService()
     await knowledge_base_service.rename_document_or_folder(
@@ -374,6 +423,7 @@ async def rename_knowledge_base_document_or_folder(
         user_id=current_user.id,
         document_id=request.document_id,
         new_virtual_path=validated_new_path,
+        user_email=current_user.email,
     )
     return RenameDocumentResponse(document_id=request.document_id, new_virtual_path=validated_new_path)
 
@@ -395,6 +445,7 @@ async def download_document(
         user_id=current_user.id,
         session=session,
         document_ids=document_ids,
+        user_email=current_user.email,
     )
 
     headers = {"Content-Disposition": f"attachment; filename={filename}"}
@@ -416,6 +467,7 @@ async def get_document_metadata(
         user_id=current_user.id,
         session=session,
         document_id=document_id,
+        user_email=current_user.email,
     )
 
     if not document:
@@ -441,6 +493,7 @@ async def get_document(
         user_id=current_user.id,
         session=session,
         document_id=document_id,
+        user_email=current_user.email,
     )
 
     if not document:
@@ -464,6 +517,7 @@ async def get_document(
         user_id=current_user.id,
         session=session,
         document_id=document_id,
+        user_email=current_user.email,
     )
 
     return Document(
@@ -490,6 +544,7 @@ async def retry_document_ingestion(
             session=session,
             user_id=current_user.id,
             document_id=document_id,
+            user_email=current_user.email,
         )
         return Response(status_code=status.HTTP_202_ACCEPTED)
     except HTTPException:
@@ -514,6 +569,7 @@ async def get_document_download_url(
             user_id=current_user.id,
             session=session,
             document_id=document_id,
+            user_email=current_user.email,
         )
 
         if not document:

@@ -1,5 +1,5 @@
 import logging
-from typing import TYPE_CHECKING, Any, Literal, TypeGuard, cast, override
+from typing import TYPE_CHECKING, Literal, TypeGuard, cast, override
 
 from langcodes import Language, data_dicts
 from logfire import no_auto_trace
@@ -18,7 +18,7 @@ from app.models.tiptap.marks import (
     TextStyle,
     Underline,
 )
-from app.models.tiptap.node import (
+from app.models.tiptap.node import (  # Page,
     Block,
     BlockStyleAttrs,
     Border,
@@ -28,7 +28,6 @@ from app.models.tiptap.node import (
     Image,
     Inline,
     ListItem,
-    Page,
     Paragraph,
     Tab,
     Table,
@@ -63,18 +62,12 @@ class document(WordNSElement):
     http://officeopenxml.com/WPdocument.php
     """
 
-    @property
-    def children(self) -> list["body"]:
-        return self.getchildren()
-
     @override
     def to_tiptap(self, context: "DocumentContext") -> Document:
-        document = Document()
-        for child in self.children:
-            try:
-                document.content.append(child.to_tiptap(context))
-            except NotImplementedError as e:
-                logger.warning(e, exc_info=True)
+        if not isinstance(self.body, body):
+            raise Exception("Document body not found")
+
+        document = self.body.to_tiptap(context)
         document.normalize_indentation()
         document.cleanup()
         return document
@@ -90,7 +83,7 @@ class body(WordNSElement):
 
     @property
     def children(self):
-        def is_parsable_child(x: Any) -> TypeGuard["p | tbl | sdt"]:
+        def is_parsable_child(x: ObjectifiedElement) -> TypeGuard["p | tbl | sdt"]:
             return isinstance(x, (p, tbl, sdt))
 
         return list(filter(is_parsable_child, self.getchildren()))
@@ -101,9 +94,10 @@ class body(WordNSElement):
         return self.sectPr
 
     @override
-    def to_tiptap(self, context: "DocumentContext") -> Page:
-        page = Page()
-        context.root = page
+    def to_tiptap(self, context: "DocumentContext") -> Document:
+        # page = Page()
+        document = Document()
+        context.root = document
         for child in self.children:
             if node := child.to_tiptap(context):
                 if (
@@ -114,7 +108,7 @@ class body(WordNSElement):
                     # This content was deleted.
                     continue
                 if isinstance(node, list):
-                    page.content.extend(node)
+                    document.content.extend(node)
                 elif isinstance(node, ListItem):
                     assert isinstance(child.properties, pPr)
                     num_id = level = None
@@ -127,13 +121,13 @@ class body(WordNSElement):
                             num_id = list_attr["num_id"]
                             level = list_attr["lvl"]
                     if num_id is not None and level is not None:
-                        context.handle_list_item(num_id, level, node, page)
+                        context.handle_list_item(num_id, level, node, document)
                 else:
                     context.clear_list_node_cache(None)
                     context.clear_list_level_cache(None)
-                    page.content.append(node)
+                    document.content.append(node)
         self.properties.to_tiptap(context)
-        return page
+        return document
 
 
 @no_auto_trace
@@ -353,7 +347,7 @@ class sectPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        attrs = Page.Attrs()
+        attrs = Document.Attrs()
         if hasattr(self, "pgMar"):
             margin_top = self.pgMar.get(f"{{{w}}}top", "0")
             attrs.marginTop = twips_to_centimeters(float(margin_top))
@@ -384,7 +378,7 @@ class tbl(WordNSElement):
 
     @property
     def rows(self):
-        def is_table_row(x: Any) -> TypeGuard["tr"]:
+        def is_table_row(x: ObjectifiedElement) -> TypeGuard["tr"]:
             return isinstance(x, tr)
 
         return list(filter(is_table_row, self.getchildren()))
@@ -670,7 +664,7 @@ class tr(WordNSElement):
 
     @property
     def cells(self):
-        def is_table_cell(x: Any) -> TypeGuard["tc"]:
+        def is_table_cell(x: ObjectifiedElement) -> TypeGuard["tc"]:
             return isinstance(x, tc)
 
         return list(filter(is_table_cell, self.getchildren()))
