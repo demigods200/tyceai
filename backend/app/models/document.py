@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
 from app.models.chat import Message
 from app.models.tiptap.node import Document
@@ -125,7 +125,7 @@ class TocEntry(BaseModel):
 
     title: str = Field(description="Section title")
     start_chunk: int = Field(
-        description="Chunk index (0-indexed) where section begins. First entry must start at chunk 0."
+        description="Chunk index (0-indexed) where this section begins. First entry must start at chunk 0."
     )
     level: int = Field(
         ge=1,
@@ -141,10 +141,26 @@ class TocEntry(BaseModel):
 
 
 class TableOfContentsResponse(BaseModel):
-    """Hierarchical table of contents covering all document chunks."""
+    """
+    Hierarchical table of contents for navigating a document by page ranges.
+
+    RULES:
+    1. First entry MUST have start_chunk=0
+    2. Entries are ordered by start_chunk (ascending)
+    3. CRITICAL: At each leaf level (deepest level in that branch), consecutive entries must be ≤10 chunks apart
+       - If gap would be >10 chunks, ADD more entries at level 2 or 3 to subdivide
+       - For a 100-page document, expect ~15-30 entries minimum
+       - For a 200-page document, expect ~25-50 entries minimum
+    4. Every major topic shift should have an entry - don't skip content
+    5. Make sure to cover the whole document, from start to end.
+    """
 
     entries: list[TocEntry] = Field(
-        description="ToC entries. Must cover all chunks with no gaps >10 chunks at leaf level."
+        description=(
+            "Flat list of ToC entries covering the entire document. "
+            # "Must have enough entries so no leaf-level gap exceeds 10 chunks. "
+            "Add level 2/3 entries to break up long sections."
+        )
     )
 
 

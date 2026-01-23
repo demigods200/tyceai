@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 from textwrap import dedent
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Literal, Optional
 
 import sentry_sdk
 from deprecation import deprecated
@@ -24,9 +24,8 @@ from app.agent.tools.search import search_tool
 from app.config import settings
 from app.db.models import Chat, Chunk, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
-from app.models.chat import Attachment, UserMessage
+from app.models.chat import UserMessage
 from app.models.document import format_toc_for_llm
-from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
@@ -206,42 +205,20 @@ class ChatService:
                 )
         return user_contents
 
-    @staticmethod
-    def _extract_chunk_indices(chunks: list[str]) -> list[int]:
-        """
-        Extract chunk indices from XML-formatted chunk strings.
-
-        Args:
-            chunks: List of XML strings containing <chunk_index>...</chunk_index> tags
-
-        Returns:
-            List of unique chunk indices (integers), sorted
-        """
-        import re
-
-        chunk_indices = []
-        for chunk in chunks:
-            # Match <chunk_index>N</chunk_index> pattern
-            match = re.search(r"<chunk_index>(\d+)</chunk_index>", chunk)
-            if match:
-                chunk_indices.append(int(match.group(1)))
-
-        # Return unique, sorted indices
-        return sorted(set(chunk_indices))
-
     async def build_document_content(
         self,
         document: KnowledgeBaseDocumentNew,
         parent_tag: str = "attachment",
-        search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> UserContent | BinaryContent | None:
         """
         Get the content of a document.
 
+        For long documents, returns summary + table of contents. The model can use
+        read_tool to fetch specific pages based on the ToC.
+
         Args:
             document: The knowledge base document
             parent_tag: The XML parent tag (default: "attachment")
-            search_results: Optional search results to use for long documents
 
         Returns:
             The document content (full or summary), or None if unavailable
@@ -260,54 +237,17 @@ class ChatService:
                 if total_pages > 0:
                     toc_text = format_toc_for_llm(document.table_of_contents, total_pages)
 
-            if not search_results:
-                logger.warning(f"No search results when processing long document {document.id}")
-                toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
-                return dedent(
-                    f"""
-                    <{parent_tag}>
-                        <document_id>{document.id}</document_id>
-                        <name>{Path(document.virtual_path).name}</name>
-                        <summary>{document.summary or ""}</summary>{toc_section}
-                        <note>Document could not be read because of an error associated with a long document</note>
-                    </{parent_tag}>
-                    """
-                ).strip()
-            doc_id = str(document.id)
-            search_doc = next((doc for doc in search_results if doc.id == doc_id), None)
-            if search_doc:
-                # For PDFs extract pages and return as BinaryContent
-                if document.s3_key.endswith(".pdf"):
-                    page_indices = ChatService._extract_chunk_indices(search_doc.chunks)
-                    if page_indices:
-                        pdf_bytes = await self.kb_service.extract_pdf_pages(document.s3_key, page_indices)
-                        if pdf_bytes:
-                            logger.info(
-                                f"Returning PDF subset for document {document.id} "
-                                f"with {len(page_indices)} pages (page_indices: {page_indices})"
-                            )
-                            return BinaryContent(
-                                data=pdf_bytes,
-                                media_type="application/pdf",
-                                identifier=document.s3_key,
-                            )
-
-                # For non-PDFs or if PDF extraction failed, return XML with summary + chunks
-                chunks_text = "\n".join(search_doc.chunks)
-                toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
-                return dedent(
-                    f"""
-                    <{parent_tag}>
-                        <document_id>{document.id}</document_id>
-                        <name>{Path(document.virtual_path).name}</name>
-                        <summary>{search_doc.summary or document.summary or ""}</summary>{toc_section}
-                        <relevant_chunks>
-                            {chunks_text}
-                        </relevant_chunks>
-                        <note>Showing most relevant chunks based on your query</note>
-                    </{parent_tag}>
-                    """
-                ).strip()
+            toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
+            return dedent(
+                f"""
+                <{parent_tag}>
+                    <document_id>{document.id}</document_id>
+                    <name>{Path(document.virtual_path).name}</name>
+                    <summary>{document.summary or ""}</summary>{toc_section}
+                    <note>This is a long document. Use read_tool with the document_id and page numbers to read specific sections.</note>
+                </{parent_tag}>
+                """
+            ).strip()
 
         _, ext = document.s3_key.rsplit(".", maxsplit=1)
         media_type = ext_to_mime.get(ext.lower())
@@ -337,70 +277,9 @@ class ChatService:
             """
         ).strip()
 
-    async def prepare_long_document_search(
-        self, chat_request: UserMessage
-    ) -> list[KnowledgeBaseDocumentResponse] | None:
-        """
-        Filter long attachments and current document, then search them using the user's query to find relevant chunks.
-
-        Args:
-            chat_request: The user message containing attachments and current document
-
-        Returns:
-            Search results containing relevant chunks, or None if no long documents
-        """
-        if not chat_request.content:
-            return None
-
-        # Collect all document IDs to check (attachments + current document)
-        document_ids = []
-        if chat_request.attachments:
-            document_ids.extend([uuid.UUID(attachment.document_id) for attachment in chat_request.attachments])
-        if chat_request.document_id:
-            document_ids.append(uuid.UUID(chat_request.document_id))
-
-        if not document_ids:
-            return None
-
-        async with self.session_maker() as session:
-            documents = await session.scalars(
-                select(KnowledgeBaseDocumentNew).where(
-                    KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
-                    KnowledgeBaseDocumentNew.id.in_(document_ids),
-                )
-            )
-            documents_list = documents.all()
-
-        long_documents = [
-            Attachment(documentId=str(document.id), virtual_path=document.virtual_path)
-            for document in documents_list
-            if document.is_long_document
-        ]
-
-        if not long_documents:
-            return None
-
-        path_prefixes = [document.virtual_path for document in long_documents]
-
-        async with AsyncSessionLocal.begin() as session:
-            search_results = await self.kb_service.search_documents(
-                user_id=uuid.UUID(self.current_user.id),
-                queries=[chat_request.content],
-                max_chunks=self.search_chunks_limit,
-                path_prefixes=path_prefixes,
-            )
-
-        logger.info(
-            f"Searched {len(long_documents)} long document(s) with query '{chat_request.content[:50]}...', "
-            f"found {len(search_results.documents)} documents with relevant chunks"
-        )
-
-        return search_results.documents
-
     async def prepare_context(
         self,
         chat_request: UserMessage,
-        long_documents_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> UserContent:
         # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
         if not (
@@ -417,12 +296,11 @@ class ChatService:
         if not document:
             return chat_request.document_context or ""
 
-        # Handle long documents using pre-computed search results
-        if document.is_long_document and long_documents_search_results:
+        # Handle long documents - return summary + ToC, model uses read_tool to get specific pages
+        if document.is_long_document:
             content = await self.build_document_content(
                 document,
                 parent_tag=CURRENT_DOCUMENT,
-                search_results=long_documents_search_results,
             )
             if content:
                 return content
@@ -466,7 +344,6 @@ class ChatService:
         chat_request: UserMessage,
         context: UserContent,
         toolset_choice: list[Literal["search", "edit"]] | None = None,
-        long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
 
@@ -488,7 +365,6 @@ class ChatService:
                         self.build_document_content(
                             document,
                             "attachment",
-                            search_results=long_attachments_search_results,
                         )
                         for document in documents
                     ]
@@ -520,14 +396,14 @@ class ChatService:
         if toolset_choice:
             for toolset in toolset_choice:
                 if toolset == "edit":
-                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools."
+                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools except 'read_tool' if needed for document context."
                     tool_instructions += f"After you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation.\n"
                 elif toolset == "search":
-                    tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. Don't call any other tools.\n"
+                    tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. You may also use 'read_tool' if you need more context from attached documents.\n"
             tool_instructions += "Do NOT stop before making a tool call."
         else:
-            # Empty list: user explicitly selected no tools
-            tool_instructions = "You must not call any tools under any circumstances! Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            # No specific toolset chosen - allow read_tool for document navigation
+            tool_instructions = "You may use 'read_tool' to read specific pages from attached documents if needed. Do not use 'edit_document_tool' or 'search_tool'. Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
 
         user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
@@ -539,12 +415,10 @@ class ChatService:
         messages: Sequence[Message],
         *,
         skip_attachment: bool = False,
-        long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ):
         document_parts = await self.prefetch_attachments(
             messages,
             skip_attachment=skip_attachment,
-            long_attachments_search_results=long_attachments_search_results,
         )
         message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
@@ -585,7 +459,6 @@ class ChatService:
         messages: Sequence[Message],
         *,
         skip_attachment: bool = False,
-        long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> dict[str, UserContent | None]:
         document_ids = []
         for row in reversed(messages):
@@ -617,7 +490,6 @@ class ChatService:
                 self.build_document_content(
                     document,
                     "attachment",
-                    search_results=long_attachments_search_results,
                 )
                 for document in kb_documents
             ]

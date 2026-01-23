@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 import re
 from io import BytesIO
 from pathlib import Path
@@ -632,9 +633,16 @@ class IngestionService:
         contexts_text = "\n".join(indexed_contexts)
         total_chunks = len(chunk_contexts)
 
+        # Calculate minimum required entries to ensure adequate coverage
+        min_entries = math.ceil(total_chunks / 10)  # Each entry covers at most 10 pages
+        target_entries = min_entries + 5  # Buffer for hierarchy levels
+
         prompt = dedent(
             f"""
-            Analyze these {total_chunks} chunk contexts and create a hierarchical table of contents.
+            Create a hierarchical table of contents for this {total_chunks}-page document.
+
+            REQUIREMENT: Generate AT MINIMUM {min_entries} entries.
+            Distribute entries roughly evenly across the document from start to end.
 
             <chunk_contexts>
             {contexts_text}
@@ -643,8 +651,8 @@ class IngestionService:
         )
 
         toc_agent = Agent(
-            model=self.openai_nano_model,
-            model_settings=ModelSettings(max_tokens=2000, temperature=0.2),
+            model=self.openai_mini_model,
+            model_settings=ModelSettings(max_tokens=10000, temperature=0.2),
             output_type=TableOfContentsResponse,
             output_retries=2,
         )

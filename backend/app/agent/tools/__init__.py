@@ -3,7 +3,6 @@ from pydantic_ai.toolsets import FunctionToolset
 
 from app.agent.context import Dependencies
 from app.agent.tools.edit_document import edit_document_tool
-from app.agent.tools.list import list_tool
 from app.agent.tools.read import read_tool
 from app.agent.tools.search import prepare_search_tool, search_tool
 from app.agent.tools.style_document import style_document_tool
@@ -60,21 +59,13 @@ def get_document_toolset(model_name: str) -> FunctionToolset[Dependencies]:
 
 
 def get_knowledge_base_toolset(model_name: str) -> FunctionToolset[Dependencies]:
-    """Toolset for browsing and reading documents from the knowledge base.
+    """Toolset for reading specific pages from attached documents.
 
     Includes:
-    - list_tool: Browse and enumerate files/folders to discover document IDs
-    - read_tool: Read specific pages or entire documents by document ID
+    - read_tool: Read specific pages from a document by document ID
     """
     return FunctionToolset(
         tools=[
-            Tool(
-                list_tool,
-                takes_ctx=True,
-                docstring_format="google",
-                strict=is_openai_model(model_name),
-                require_parameter_descriptions=True,
-            ),
             Tool(
                 read_tool,
                 takes_ctx=True,

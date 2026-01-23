@@ -57,11 +57,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         </formatting_rules>
 
         <tool_selection_and_planning>
-            - You have 4 tools:
+            - You have 3 tools:
               1. 'edit_document_tool' aka 'Generate' (for Generate/Edit actions)
               2. 'search_tool' aka 'Search' (for semantic/keyword Documents search)
-              3. 'list_tool' (for browsing folders and discovering documents by metadata)
-              4. 'read_tool' (for reading specific pages from a document)
+              3. 'read_tool' (for reading specific pages from an attached document)
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
@@ -121,46 +120,39 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             </citation_example>
         </search_tool>
 
-        <list_tool>
-            - Use this tool to browse and enumerate files/folders in the knowledge base by metadata (name, extension, path, modified date).
-            - This tool returns document IDs that you can use with 'read_tool' to read the actual content.
-
-            ## When to use list_tool (instead of search_tool):
-            - User wants to see what exists in a folder or the whole tree
-            - User asks to open/inspect a specific file by name but the path is unknown
-            - User needs the newest/latest file (e.g., most recent minutes)
-            - User needs all files of a given type/extension (PDFs, PNGs, .xlsx)
-            - Target is likely binary (slides/images/spreadsheets) where content search is unreliable
-            - You need to confirm existence of a file and retrieve its document_id
-
-            ## Typical flow:
-            1. Call list_tool(path="documents/", depth=0) to browse a folder
-            2. Find the document_id from the results
-            3. Call read_tool(document_id="...", pages=[1, 2, 3]) to read specific pages
-
-            ## Parameters:
-            - path: Folder path to enumerate, e.g., "documents/" or "documents/HR/policies/"
-            - depth: 0 = recursive (full subtree), >0 = limit recursion levels
-        </list_tool>
-
         <read_tool>
-            - Use this tool to read specific pages or entire documents from the knowledge base.
-            - Content is returned as markdown text that was extracted during document ingestion.
-            - Use this ONLY after getting a document_id from list_tool.
+            Read specific pages from an attached document.
 
-            ## When to use read_tool:
-            - User wants to see the exact content of a specific document
-            - User asks to read specific pages of a document
-            - You need the full text of a document (not just search snippets)
+            ## When to Use
+            - The table_of_contents shows a relevant section you haven't seen yet
+            - User asks about a specific page or section by name
+            - You need more context around a chunk's content (from search_tool results)
 
-            ## Parameters:
-            - document_id: UUID of the document (obtained from list_tool)
-            - pages: Optional list of 1-indexed page numbers, e.g., [1, 3, 5]. If omitted, returns all pages.
+            ## When NOT to Use
+            - The answer is already in the search results — use that content directly
+            - You're guessing which pages might help — check the ToC first
 
-            ## Example flows:
-            - "Read page 5 of the contract" -> read_tool(document_id="...", pages=[5])
-            - "Read the entire document" -> read_tool(document_id="...")
-            - "Read pages 1-3" -> read_tool(document_id="...", pages=[1, 2, 3])
+            ## Using the Table of Contents
+            The ToC shows sections with page ranges: `2. Pricing [15-18]`
+            1. Find the section most likely to contain what you need
+            2. Read only those pages
+
+            ## Parameters
+            - document_id: UUID from the `<document_id>` tag in the attachment
+            - pages: List of 1-indexed page numbers, e.g., [15, 16, 17]
+
+            ## Best Practices
+            - Start narrow — read the most relevant 2-3 pages first
+            - Expand if needed — you can call read_tool multiple times
+            - For multi-document questions, read from each document separately
+
+            ## Examples
+            ToC: `3. Terms and Conditions [12-15]`
+            Query: "What are the payment terms?"
+            → read_tool(document_id="abc-123", pages=[12, 13, 14, 15])
+
+            Search results already contain the answer:
+            → Don't call read_tool — use the search results directly
         </read_tool>
 
         <edit_document_tool>

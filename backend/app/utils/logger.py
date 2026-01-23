@@ -40,8 +40,8 @@ async def credit_used_logger(
         credit_grant_stmt = select(func.coalesce(func.sum(CreditGranted.amount), 0)).where(
             CreditGranted.user_id == current_user.id,
             CreditGranted.credit_type == CreditType.chat,
-            CreditGranted.period_start < period_end,
-            CreditGranted.period_end > period_start,
+            # CreditGranted.period_start < period_end,
+            # CreditGranted.period_end > period_start,
         )
         total_credits_granted = await session.scalar(credit_grant_stmt)
         if total_credits_granted is None or total_credits_granted <= 0:
