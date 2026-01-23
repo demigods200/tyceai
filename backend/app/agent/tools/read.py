@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from app.agent.context import Dependencies
 from app.db.models import Chunk, KnowledgeBaseDocumentNew
-from app.db.session import get_db_session
+from app.db.session import AsyncSessionLocal
 
 
 async def read_tool(
@@ -41,7 +41,7 @@ async def read_tool(
             "e.g. '53aeee92-eb12-4567-89ab-cdef01234567'."
         )
 
-    async with get_db_session() as session:
+    async with AsyncSessionLocal() as session:
         # Get document metadata
         doc = await session.get(KnowledgeBaseDocumentNew, doc_uuid)
         if doc is None:
@@ -105,6 +105,10 @@ async def read_tool(
         # Join all content with newlines
         full_content = "\n\n".join(content_parts)
 
+        # Add header to clarify this is agent-retrieved content
+        header = f"[Retrieved pages {', '.join(map(str, pages_returned))} from '{Path(doc.virtual_path).name}']"
+        formatted_content = f"{header}\n\n{full_content}"
+
         return ToolReturn(
             {
                 "found": True,
@@ -113,5 +117,5 @@ async def read_tool(
                 "total_pages": total_pages,
                 "pages_returned": pages_returned,
             },
-            content=[full_content],
+            content=[formatted_content],
         )

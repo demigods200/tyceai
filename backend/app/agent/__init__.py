@@ -139,17 +139,23 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
             ## Parameters
             - document_id: UUID from the `<document_id>` tag in the attachment
-            - pages: List of 1-indexed page numbers, e.g., [15, 16, 17]
+            - pages: List of 1-indexed page numbers, e.g., [15, 16, 17, 18]
 
-            ## Best Practices
-            - Start narrow — read the most relevant 2-3 pages first
+            ## How Many Pages to Fetch
+            - For a specific section: read the ENTIRE section (all pages in the ToC range)
+            - For general questions: read 10-15 pages covering the most relevant sections
+            - For summarization/overview: read 15-20 pages across key sections
+            - For detailed analysis: don't hesitate to read 20-30+ pages if needed
             - Expand if needed — you can call read_tool multiple times
-            - For multi-document questions, read from each document separately
 
             ## Examples
-            ToC: `3. Terms and Conditions [12-15]`
+            ToC: `3. Terms and Conditions [12-18]`
             Query: "What are the payment terms?"
-            → read_tool(document_id="abc-123", pages=[12, 13, 14, 15])
+            → read_tool(document_id="abc-123", pages=[12, 13, 14, 15, 16, 17, 18])  // Read entire section
+
+            ToC: `1. Executive Summary [1-3]`, `2. Technical Approach [8-12]`, `3. Pricing [13-18]`
+            Query: "Summarize this proposal"
+            → read_tool(document_id="abc-123", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
 
             Search results already contain the answer:
             → Don't call read_tool — use the search results directly
