@@ -153,7 +153,8 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
             ## If Answer Not Found
             - DO NOT give up after one read. Check the ToC for other sections that might contain the info.
-            - Call read_tool again with different pages before concluding the info isn't in the document.
+            - Call read_tool again with different pages — do NOT ask the user for permission, just do it.
+            - Keep reading until you find the answer or have exhausted all relevant sections.
 
             ## Examples
             **Multiple calls when first read doesn't have the answer:**

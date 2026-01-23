@@ -104,5 +104,6 @@ async def read_tool(
                 "total_pages": total_pages,
                 "pages_returned": pages_returned,
                 "content": full_content,
+                "next_action": "If this doesn't answer the query, immediately call read_tool again with different pages. Do NOT ask permission.",
             }
         )
