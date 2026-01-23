@@ -19,6 +19,7 @@ export class EditorPage {
   readonly downloadMenuItem: Locator
   readonly importDocxInput: Locator
   readonly exportDocxMenuItem: Locator
+  readonly formatMenuButton: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -41,6 +42,7 @@ export class EditorPage {
       .getByRole("menuitem", { name: "Choose File Microsoft Word (." })
       .locator('input[type="file"]')
     this.exportDocxMenuItem = this.page.getByRole("menuitem", { name: "Microsoft Word (.docx)" })
+    this.formatMenuButton = this.page.getByRole("menubar").getByText("Format")
   }
 
   async switchToTabByIndex(index: number) {
@@ -117,7 +119,106 @@ export class EditorPage {
   }
 
   async clickFileMenu() {
-    await this.page.getByRole("menubar").getByText("File").click()
+    await this.fileMenuButton.click()
+  }
+
+  async clickFormatMenu() {
+    await this.formatMenuButton.click()
+  }
+
+  async typeInEditor(text: string) {
+    await this.editor.click()
+    await this.page.keyboard.type(text)
+  }
+
+  async selectAllText() {
+    await this.editor.click()
+    await this.page.keyboard.press("ControlOrMeta+A")
+  }
+
+  async selectLastTypedText(text: string) {
+    // Select the text by using Shift+Home to select from cursor to start of line
+    for (let i = 0; i < text.length; i++) {
+      await this.page.keyboard.press("Shift+ArrowLeft")
+    }
+  }
+
+  async clickMenuItem(menuItem: string) {
+    await this.page.getByRole("menuitem", { name: menuItem }).click()
+  }
+
+  async applyBoldFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Text")
+    await this.clickMenuItem("Bold")
+  }
+
+  async applyItalicFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Text")
+    await this.clickMenuItem("Italic")
+  }
+
+  async applyClearFormattingFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Clear formatting")
+  }
+
+  async pressEnter() {
+    await this.page.keyboard.press("Enter")
+  }
+
+  async verifyFormattingTextExists(text: string, formatting: string) {
+    await expect(this.editor.locator(formatting, { hasText: text }).first()).toBeVisible()
+  }
+
+  async verifyFormattingTextDoesNotExist(text: string, formatting: string) {
+    await expect(this.editor.locator(formatting, { hasText: text }).first()).not.toBeVisible()
+  }
+
+  async applyUnderlineFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Text")
+    await this.clickMenuItem("Underline")
+  }
+
+  async applyStrikethroughFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Text")
+    await this.clickMenuItem("Strike-through")
+  }
+
+  async applySuperscriptFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Text")
+    await this.clickMenuItem("Superscript")
+  }
+
+  async applySubscriptFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Text")
+    await this.clickMenuItem("Subscript")
+  }
+
+  async applyParagraphStyleFromMenu(style: string) {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Paragraph Styles")
+    // Use filter to exclude "Paragraph Styles" submenu trigger and match only the actual style item
+    await this.page
+      .getByRole("menuitem", { name: new RegExp(`^${style}\\s`) })
+      .filter({ hasNotText: "Styles" })
+      .click()
+  }
+
+  async verifyParagraphStyleExists(text: string, style: string) {
+    await expect(this.editor.locator(style, { hasText: text }).first()).toBeVisible()
+  }
+
+  async verifyEditorScreenshot(screenshotName: string) {
+    const editor = this.page.locator("#editor")
+    await expect(editor).toHaveScreenshot(screenshotName, {
+      mask: [this.page.locator('div[role="tooltip"]')],
+    })
   }
 
   async clickImportButton() {
@@ -182,5 +283,32 @@ export class EditorPage {
       await this.page.keyboard.press("PageDown")
       await this.page.waitForTimeout(800)
     }
+  }
+
+  async applyAlignmentFromMenu(alignment: string) {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Alignment")
+    await this.page.getByRole("menuitem", { name: alignment }).click()
+  }
+
+  async verifyAlignmentStyleExists(text: string, alignment: string) {
+    await expect(this.editor.locator(`p[style*='text-align: ${alignment}']`, { hasText: text }).first()).toBeVisible()
+  }
+
+  async pressEnterOnEditor() {
+    await this.editor.click()
+    await this.page.keyboard.press("Enter")
+  }
+
+  async applyBulletFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Bullet and numbering")
+    await this.page.getByRole("menuitem", { name: "Bullet List" }).click()
+  }
+
+  async applyNumberingFromMenu() {
+    await this.clickFormatMenu()
+    await this.clickMenuItem("Bullet and numbering")
+    await this.page.getByRole("menuitem", { name: "Ordered List" }).click()
   }
 }

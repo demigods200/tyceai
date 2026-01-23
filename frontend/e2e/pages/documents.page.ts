@@ -44,7 +44,7 @@ export class DocumentsPage {
   }
 
   async navigate() {
-    await this.page.getByRole("button", { name: "Documents" }).click()
+    await this.page.goto("/files?view=documents")
   }
 
   async uploadFile(filePath: string) {

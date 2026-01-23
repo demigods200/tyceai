@@ -66,6 +66,23 @@ class OrderDirection(str, Enum):
     DESC = "desc"
 
 
+class KBVirtualPath(str, Enum):
+    """
+    Virtual knowledge base folder paths (database only, not in S3)
+
+    These paths exist only in the virtual_path column of knowledge_base_document_new.
+    Files are stored flat in S3 (documents/<uuid>.<ext>) regardless of virtual path.
+
+    Access control:
+    - DOCUMENTS: Personal files (organization_id = NULL)
+    - SHARED_DRIVES: Organization shared files (organization_id = org UUID)
+    """
+
+    DOCUMENTS = "documents"
+    SHARED_DRIVES = "shared-drives"
+    ATTACHMENTS = "attachments"
+
+
 class DocumentListItemResponse(BaseModel):
     id: str  # UUID as string
     virtual_path: str

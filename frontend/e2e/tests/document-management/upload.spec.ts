@@ -5,6 +5,7 @@ import { INGESTION_LARGE_TIMEOUT, INGESTION_MEDIUM_TIMEOUT, UPLOAD_MEDIUM_TIMEOU
 import { getFilesInDirectory, getFilesPathInDirectory } from "e2e/utils/files-helpers"
 
 import { test } from "../../fixtures/pages"
+import { CRITICAL, DOCUMENT_MANAGEMENT, HIGH, MEDIUM, REGRESSION } from "../../utils/test-groups"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -41,25 +42,31 @@ test.describe("Document Management - Upload - Sync tests", () => {
     const extension = document.split(".").pop() || ""
     const baseName = document.replace(/\.[^/.]+$/, "")
 
-    test(`Upload single ${extension} document: ${baseName}`, async ({ documentsPage }) => {
-      const documentPath = path.join(supportedDocumentsDir, document)
-      uploadedDocuments.push(documentsPage.validateDocumentFileName(document))
+    test(
+      `Upload single ${extension} document: ${baseName}`,
+      { tag: [REGRESSION, DOCUMENT_MANAGEMENT, CRITICAL] },
+      async ({ documentsPage }) => {
+        const documentPath = path.join(supportedDocumentsDir, document)
+        uploadedDocuments.push(documentsPage.validateDocumentFileName(document))
 
-      // Navigate to Documents page
-      await documentsPage.navigate()
+        // Navigate to Documents page
+        await documentsPage.navigate()
 
-      // Upload a supported file
-      await documentsPage.uploadFile(documentPath)
+        // Upload a supported file
+        await documentsPage.uploadFile(documentPath)
 
-      // Verify the supported file is uploaded successfully
-      await documentsPage.verifyUploadProgressCompleted(1)
-      await documentsPage.verifyIngestionProgressCompletedForDocument(documentsPage.validateDocumentFileName(document))
+        // Verify the supported file is uploaded successfully
+        await documentsPage.verifyUploadProgressCompleted(1)
+        await documentsPage.verifyIngestionProgressCompletedForDocument(
+          documentsPage.validateDocumentFileName(document),
+        )
 
-      await documentsPage.verifyDocumentsExists([document])
-    })
+        await documentsPage.verifyDocumentsExists([document])
+      },
+    )
   }
 
-  test("Upload multiple documents", async ({ documentsPage }) => {
+  test("Upload multiple documents", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, HIGH] }, async ({ documentsPage }) => {
     // Navigate to Documents page
     await documentsPage.navigate()
 
@@ -100,45 +107,57 @@ test.describe("Document Management - Upload - Async tests", () => {
   })
 
   // TODO: This test randomly fails with timeout error, need further investigation
-  test.skip("Upload a large document in size,", async ({ documentsPage }) => {
-    const largeFileName = "Test_large_file_document.pdf"
-    const largeFilePath = path.join(__dirname, "../../data/test-files/ask-about-document", largeFileName)
-    uploadedDocuments.push(largeFileName)
-    // Set timeout for large file document upload tests
-    test.setTimeout(10 * 60 * 1000)
+  test.skip(
+    "Upload a large document in size,",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ documentsPage }) => {
+      const largeFileName = "Test_large_file_document.pdf"
+      const largeFilePath = path.join(__dirname, "../../data/test-files/ask-about-document", largeFileName)
+      uploadedDocuments.push(largeFileName)
+      // Set timeout for large file document upload tests
+      test.setTimeout(10 * 60 * 1000)
 
-    // Navigate to Documents page
-    await documentsPage.navigate()
+      // Navigate to Documents page
+      await documentsPage.navigate()
 
-    // Upload the large downloaded document
-    await documentsPage.uploadFile(largeFilePath)
+      // Upload the large downloaded document
+      await documentsPage.uploadFile(largeFilePath)
 
-    // Verify the large document is uploaded successfully
-    await documentsPage.verifyUploadProgressCompleted(1, UPLOAD_MEDIUM_TIMEOUT)
-    await documentsPage.verifyDocumentsExists([largeFileName])
-    await documentsPage.verifyIngestionProgressCompletedForDocument(largeFileName, INGESTION_LARGE_TIMEOUT)
-  })
+      // Verify the large document is uploaded successfully
+      await documentsPage.verifyUploadProgressCompleted(1, UPLOAD_MEDIUM_TIMEOUT)
+      await documentsPage.verifyDocumentsExists([largeFileName])
+      await documentsPage.verifyIngestionProgressCompletedForDocument(largeFileName, INGESTION_LARGE_TIMEOUT)
+    },
+  )
 
   // TODO: This test randomly fails with timeout error, need further investigation
-  test.skip("Upload a long document by number of pages", async ({ documentsPage }) => {
-    const longDocumentFileName = "Test_long_pages_document.pdf"
-    const longDocumentFilePath = path.join(__dirname, "../../data/test-files/ask-about-document", longDocumentFileName)
-    uploadedDocuments.push(longDocumentFileName)
-    // Set timeout for long file document upload tests
-    test.setTimeout(10 * 60 * 1000)
+  test.skip(
+    "Upload a long document by number of pages",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ documentsPage }) => {
+      const longDocumentFileName = "Test_long_pages_document.pdf"
+      const longDocumentFilePath = path.join(
+        __dirname,
+        "../../data/test-files/ask-about-document",
+        longDocumentFileName,
+      )
+      uploadedDocuments.push(longDocumentFileName)
+      // Set timeout for long file document upload tests
+      test.setTimeout(10 * 60 * 1000)
 
-    // Navigate to Documents page
-    await documentsPage.navigate()
+      // Navigate to Documents page
+      await documentsPage.navigate()
 
-    // Upload a long document file
-    await documentsPage.uploadFile(longDocumentFilePath)
+      // Upload a long document file
+      await documentsPage.uploadFile(longDocumentFilePath)
 
-    // Verify the long document file is uploaded successfully
-    await documentsPage.verifyUploadProgressCompleted(1)
-    await documentsPage.verifyIngestionProgressCompletedForDocument(longDocumentFileName, INGESTION_LARGE_TIMEOUT)
-  })
+      // Verify the long document file is uploaded successfully
+      await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompletedForDocument(longDocumentFileName, INGESTION_LARGE_TIMEOUT)
+    },
+  )
 
-  test("Upload unsupported format", async ({ documentsPage }) => {
+  test("Upload unsupported format", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] }, async ({ documentsPage }) => {
     const zipFileName = "Test_zip.zip"
     const zipFilePath = path.join(
       __dirname,
@@ -157,30 +176,34 @@ test.describe("Document Management - Upload - Async tests", () => {
     await documentsPage.verifyUploadFilesAreSkipped(1, unsupportedFileExtension)
   })
 
-  test("Upload Folder With Mixed Supported/Unsupported Files", async ({ documentsPage }) => {
-    const testFolderName = "mixed_supported_unsupported_folder"
-    const testFolderPath = path.join(__dirname, "../../data/test-files/document-management", testFolderName)
-    const skippedCount = 1
-    const unsupportedFileExtensions = [".zip"]
-    uploadedDocuments.push(testFolderName)
+  test(
+    "Upload Folder With Mixed Supported/Unsupported Files",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ documentsPage }) => {
+      const testFolderName = "mixed_supported_unsupported_folder"
+      const testFolderPath = path.join(__dirname, "../../data/test-files/document-management", testFolderName)
+      const skippedCount = 1
+      const unsupportedFileExtensions = [".zip"]
+      uploadedDocuments.push(testFolderName)
 
-    // Navigate to Documents page
-    await documentsPage.navigate()
+      // Navigate to Documents page
+      await documentsPage.navigate()
 
-    // Upload a folder with mixed file types
-    // Mixed Supported(ie: .pdf, .tc) and
-    // Unsupported Files (ie: .exe, .zip..)
-    await documentsPage.uploadFolder(testFolderPath)
+      // Upload a folder with mixed file types
+      // Mixed Supported(ie: .pdf, .tc) and
+      // Unsupported Files (ie: .exe, .zip..)
+      await documentsPage.uploadFolder(testFolderPath)
 
-    // Verify unsupported files are rejected with a clear message
-    await documentsPage.verifyUploadFilesAreSkipped(skippedCount, unsupportedFileExtensions)
+      // Verify unsupported files are rejected with a clear message
+      await documentsPage.verifyUploadFilesAreSkipped(skippedCount, unsupportedFileExtensions)
 
-    // Verify supported files are uploaded successfully
-    await documentsPage.verifyUploadProgressCompleted(1)
-    await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
-  })
+      // Verify supported files are uploaded successfully
+      await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
+    },
+  )
 
-  test("Upload Nested Folder", async ({ documentsPage }) => {
+  test("Upload Nested Folder", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, HIGH] }, async ({ documentsPage }) => {
     const testFolderName = "nested_folder"
     const testFolderPath = path.join(__dirname, "../../data/test-files/document-management", testFolderName)
     uploadedDocuments.push(testFolderName)

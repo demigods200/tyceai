@@ -4,7 +4,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import { useMoveFiles } from "@/hooks/use-move-files"
 import { S3Folder, S3FolderExtensions, uploadDocument } from "@/services/allServices"
 import { useFileStore } from "@/stores/file-store"
-import type { S3File } from "@/types/s3"
+import type { FileListPageData, S3File } from "@/types/s3"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -19,7 +19,8 @@ import {
   IconPlus,
   IconSearch,
 } from "@tabler/icons-react"
-import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
+import { isServer, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
+import { usePostHog } from "posthog-js/react"
 import { Form, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
@@ -36,20 +37,44 @@ import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import FileList from "./file-list"
 import ImportProgress from "./import-progress"
+import RootFolderView from "./root-folder-view"
 import UploadProgress from "./upload-progress"
 
 export default function FileManager() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const pathname = location.pathname
-  const currentPath = decodeURI(pathname).split("/")
+  const pathParts = decodeURI(pathname).split("/").filter(Boolean) // Remove empty strings
   const [searchParams, setSearchParams] = useSearchParams()
-  sessionStorage.setItem("latestDocumentsPath", currentPath.join("/"))
-  currentPath.splice(0, 2, S3Folder.DOCUMENTS)
+  sessionStorage.setItem("latestDocumentsPath", pathname)
+
+  // Check if we're at the root level (just /files) and no view is selected
+  const viewParam = searchParams.get("view")
+  const isRootLevel = pathParts.length === 1 && pathParts[0] === "files" && !viewParam
+
+  // Determine drive type from path
+  const isSharedDrive = pathParts[0] === "files" && pathParts[1] === "shared-drives"
+
+  // Build currentPath: remove "files" and optionally "shared-drives", then prepend root
+  const currentPath: string[] = []
+  if (isSharedDrive) {
+    // For shared-drives: ["files", "shared-drives", "folder1", ...] -> ["shared-drives", "folder1", ...]
+    currentPath.push("shared-drives")
+    if (pathParts.length > 2) {
+      currentPath.push(...pathParts.slice(2))
+    }
+  } else {
+    // For documents: ["files", "folder1", ...] -> ["documents", "folder1", ...]
+    currentPath.push(S3Folder.DOCUMENTS)
+    if (pathParts.length > 1) {
+      currentPath.push(...pathParts.slice(1))
+    }
+  }
   const query = searchParams.get("q")
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
+  const posthog = usePostHog()
   const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
     currentPath,
     query ?? "",
@@ -77,8 +102,17 @@ export default function FileManager() {
           return
         }
         e.preventDefault()
-        const files = queryClient.getQueryData<Array<{ documentId: string }>>(["files", currentPath, query ?? ""])
-        if (files) {
+        // Get current sort from store to match the exact query key
+        const { sort } = useFileStore.getState()
+        const queryData = queryClient.getQueryData<InfiniteData<FileListPageData>>([
+          "files",
+          currentPath,
+          query ?? "",
+          sort,
+        ])
+        // Flatten all pages into a single array (matching use-file-list.ts select function)
+        const files = queryData?.pages.flatMap((page) => page.files) ?? []
+        if (files.length > 0) {
           setSelection(files.map((file) => file.documentId))
         }
       }
@@ -114,14 +148,28 @@ export default function FileManager() {
             </Button>
             Search Results
           </div>
+        ) : isRootLevel ? (
+          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
+            <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+            <span>Documents</span>
+          </div>
         ) : (
           <Breadcrumbs
             path={currentPath}
             setPath={(path) => {
               if (path.length > 1) {
-                navigate("/files/" + path.slice(1).join("/"))
+                const pathStr = path.slice(1).join("/")
+                if (path[0] === "shared-drives") {
+                  navigate("/files/shared-drives/" + pathStr)
+                } else {
+                  navigate("/files/" + pathStr)
+                }
               } else {
-                navigate("/files")
+                if (path[0] === "shared-drives") {
+                  navigate("/files/shared-drives")
+                } else {
+                  navigate("/files")
+                }
               }
               clearSelection()
             }}
@@ -193,8 +241,15 @@ export default function FileManager() {
                   // @ts-expect-error input element doesn't have types for this
                   webkitdirectory=""
                   onChange={(e) => {
-                    handleFileUpload(e.target.files ?? [], query ? [] : currentPath)
+                    const files = e.target.files ?? []
+                    handleFileUpload(files, query ? [] : currentPath)
                     setIsUploadOpen(false)
+
+                    posthog?.capture("folder_upload", {
+                      files_count: files.length,
+                      current_path: currentPath.join("/"),
+                      is_search: !!query,
+                    })
                   }}
                 />
                 <IconFolder />
@@ -207,8 +262,15 @@ export default function FileManager() {
                   className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                   title=""
                   onChange={(e) => {
-                    handleFileUpload(e.target.files ?? [], query ? [] : currentPath)
+                    const files = e.target.files ?? []
+                    handleFileUpload(files, query ? [] : currentPath)
                     setIsUploadOpen(false)
+
+                    posthog?.capture("file_upload", {
+                      files_count: files.length,
+                      current_path: currentPath.join("/"),
+                      is_search: !!query,
+                    })
                   }}
                   multiple
                   accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
@@ -275,18 +337,20 @@ export default function FileManager() {
               const filesToImport = files.map((file) => ({
                 file_id: file.id,
                 file_name: file.name,
-                file_path: query ? S3Folder.DOCUMENTS : currentPath.join("/"),
+                file_path: query ? (isSharedDrive ? "shared-drives" : S3Folder.DOCUMENTS) : currentPath.join("/"),
                 mime_type: file.mimeType,
               }))
               await apiClient.post("google/files/import", { json: filesToImport })
               await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
-              await queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : currentPath] })
+              await queryClient.invalidateQueries({
+                queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : currentPath],
+              })
             }}
           />
         )}
       </header>
 
-      <FileList />
+      {isRootLevel && !query ? <RootFolderView /> : <FileList />}
 
       <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
         <ImportProgress />
@@ -304,6 +368,7 @@ type BreadcrumbsProps = {
 }
 
 function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) {
+  const navigate = useNavigate()
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const isDragging = draggedFiles && draggedFiles.length > 0
 
@@ -349,18 +414,34 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
     onDrop?.(targetPathArray.join("/"))
   }
 
+  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "Personal"
+
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
       <Button
         data-testid="home-button-in-breadcrumbs"
         variant="ghost"
         size="icon"
-        className={cn("size-9 cursor-pointer", dragOverIndex === 0 && "bg-primary/20")}
-        onClick={() => setPath([path.at(0)!])}
+        className={cn("size-9 cursor-pointer")}
+        onClick={() => navigate("/files")}>
+        <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+      </Button>
+      <IconChevronsRight className="size-6 stroke-[1.5]" />
+      <Button
+        variant="link"
+        size="sm"
+        className={cn("font-semibold text-base w-min px-1 rounded", dragOverIndex === 0 && "bg-primary/20")}
+        onClick={() => {
+          if (path[0] === "shared-drives") {
+            navigate("/files/shared-drives")
+          } else {
+            navigate("/files?view=documents")
+          }
+        }}
         onDragOver={(e) => handleDragOver(e, [path[0]], 0)}
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDrop(e, [path[0]])}>
-        <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+        {rootLabel}
       </Button>
       {path.length > 5 && (
         <>

@@ -62,7 +62,7 @@ export default function Editor() {
   }
 
   return (
-    <div className="flex flex-col h-full relative editor">
+    <div className="flex flex-col h-full relative editor overflow-clip">
       <TiptapEditor />
       {/* <HighlightSelections /> */}
     </div>

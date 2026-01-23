@@ -1,10 +1,5 @@
-import path from "node:path"
-import { fileURLToPath } from "node:url"
-
-import { expect, test } from "../../fixtures/pages"
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
+import { test } from "../../fixtures/pages"
+import { AI_CHAT, CRITICAL } from "../../utils/test-groups"
 
 test.describe("AI Chat - Search", () => {
   test.beforeEach(async ({ homePage }) => {
@@ -12,7 +7,7 @@ test.describe("AI Chat - Search", () => {
     await homePage.waitForPageLoad()
   })
 
-  test("Search in folder for specific information", async ({ homePage, workspacePage, editorPage }) => {
+  test("Search for docs - in folder", { tag: [AI_CHAT, CRITICAL] }, async ({ homePage, workspacePage, editorPage }) => {
     // Open new chat workspace
     await homePage.sidebar.openNewChat()
     await workspacePage.waitForWorkspaceLoad()

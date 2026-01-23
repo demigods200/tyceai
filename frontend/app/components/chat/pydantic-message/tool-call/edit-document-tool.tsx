@@ -16,7 +16,9 @@ const isLocalEnvironment =
 type EditDocumentArgs = {
   document_id: string | null
   document_path: string | null
-  edits: Edit[]
+  edit?: Edit // New format: single Edit object
+  // Legacy format for backward compatibility
+  edits?: Edit[]
 }
 
 type ViewMode = "input" | "toolcall" | "rendered"
@@ -25,19 +27,29 @@ function RenderedContent({ edit }: { edit: Edit }) {
   const isDelete = edit.operation === "delete"
   const isReplace = edit.operation === "replace"
   const isInsertAfter = edit.operation === "insert_after"
+  let content_to_remove = edit.content_to_remove
+  let content = edit.content
+
+  if (content?.startsWith("<tr")) {
+    content = `<table>${edit.content}</table>`
+  }
+
+  if (content_to_remove?.startsWith("<tr")) {
+    content_to_remove = `<table>${edit.content_to_remove}</table>`
+  }
 
   // For replace: show both old (red) and new (green)
   if (isReplace) {
     return (
       <div className="space-y-0">
-        {edit.content_to_remove && (
+        {content_to_remove && (
           <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-            {DOMPurify.sanitize(edit.content_to_remove)}
+            {DOMPurify.sanitize(content_to_remove)}
           </EditorPreview>
         )}
-        {edit.content && (
+        {content && (
           <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-            {DOMPurify.sanitize(edit.content)}
+            {DOMPurify.sanitize(content)}
           </EditorPreview>
         )}
       </div>
@@ -45,19 +57,19 @@ function RenderedContent({ edit }: { edit: Edit }) {
   }
 
   // For delete: show only old content (red)
-  if (isDelete && edit.content_to_remove) {
+  if (isDelete && content_to_remove) {
     return (
       <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-        {DOMPurify.sanitize(edit.content_to_remove)}
+        {DOMPurify.sanitize(content_to_remove)}
       </EditorPreview>
     )
   }
 
   // For insert_after: show only new content (green)
-  if (isInsertAfter && edit.content) {
+  if (isInsertAfter && content) {
     return (
       <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-        {DOMPurify.sanitize(edit.content)}
+        {DOMPurify.sanitize(content)}
       </EditorPreview>
     )
   }
@@ -84,8 +96,10 @@ export default function EditDocumentTool(
   })
 
   const document_id = args?.document_id
-  const edits = args?.edits || []
   const fileName = args?.document_path?.split("/").at(-1) ?? ""
+
+  // Normalize to array: support both new single edit object and legacy edits array
+  const edits: Edit[] = args?.edit ? [args.edit] : (args?.edits ?? [])
 
   // In production, hide when not last. In local dev, always show for debugging
   if (!isLast && !isLocalEnvironment) {
@@ -174,17 +188,11 @@ export default function EditDocumentTool(
                       <div className="mb-1">
                         <span className="font-semibold">Document:</span> {document_id || "New Document"}
                       </div>
-                      <div className="mb-3">
-                        <span className="font-semibold">Total Edits:</span> {edits.length}
-                      </div>
                     </div>
                     <div className="space-y-4">
                       {edits.map((edit, index) => (
-                        <div key={index} className="border-t border-gray-700 pt-3">
+                        <div key={index} className="pt-1">
                           <div className="text-xs font-mono mb-2 text-gray-400">
-                            <div className="mb-1">
-                              <span className="font-semibold">Edit {index + 1}:</span>
-                            </div>
                             <div className="mb-1">
                               <span className="font-semibold">Operation:</span> {edit.operation}
                             </div>

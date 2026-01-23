@@ -20,10 +20,6 @@ def is_paragraph(x: Any) -> TypeGuard["Paragraph | Heading"]:
     return isinstance(x, Paragraph) or isinstance(x, Heading)
 
 
-def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
-    return isinstance(x, PromptField)
-
-
 class Border(CustomModel):
     style: str = "solid"
     width: int | float = 1
@@ -102,35 +98,6 @@ class BlockStyleAttrs(TextStyle.Attrs):
         return "; ".join(styles)
 
 
-class PromptField(CustomModel):
-    class Attrs(CustomModel):
-        field: str
-        prompt: str
-
-    type: Literal["promptField"] = Field(default="promptField")
-    attrs: Attrs
-    # allow extra keys so that we can assign any node fields to prompt field
-    model_config = {"extra": "allow"}
-
-    def replace_node(self, json_str: str):
-        """Override all the attributes in order to replace the node"""
-        generation = Generation.model_validate_json(json_str)
-        if isinstance(generation.content, Text):
-            generation.content.marks.append(TextStyle(attrs=TextStyle.Attrs(generated=True)))
-        elif hasattr(generation.content, "attrs"):
-            generation.content.attrs.generated = True
-        for k, v in generation.content.model_dump().items():
-            setattr(self, k, v)
-
-        return self.model_rebuild(force=True)
-
-    def get_markdown(self):
-        return ""
-
-    def get_html(self):
-        return ""
-
-
 class Signature(CustomModel):
     type: Literal["signature"] = Field(default="signature")
 
@@ -186,12 +153,7 @@ class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
     attrs: BlockStyleAttrs = Field(default=BlockStyleAttrs())
 
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(
-        default=[], exclude_if=lambda v: not v
-    )
-
-    def get_prompt_fields(self):
-        return list(filter(is_prompt_field, self.content))
+    content: list[Annotated["Inline", Field(discriminator="type")]] = Field(default=[], exclude_if=lambda v: not v)
 
     def get_markdown(self):
         return "".join(
@@ -225,7 +187,7 @@ class Paragraph(CustomModel):
                 inline.marks = list(filter(lambda x: x.type != "textStyle", inline.marks))
 
         # merge subsequent text nodes with same marks
-        new_content: list[Inline | PromptField] = []
+        new_content: list[Inline] = []
         if self.content:
             new_content.append(self.content[0])
         for i in range(1, len(self.content)):
@@ -300,11 +262,6 @@ class ListItem(CustomModel):
     type: Literal["listItem"] = Field(default="listItem")
     attrs: Attrs = Field(default=Attrs())
     content: list["Block"] = Field(default=[])
-
-    def get_prompt_fields(self):
-        prompt_fields: list[PromptField] = []
-        # FIXME: now that list can contain other list this can cause issues
-        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
 
     def get_markdown(self):
         return "\n".join(
@@ -487,11 +444,6 @@ class TableHeader(CustomModel):
     attrs: TableCellAttrs = Field(default=TableCellAttrs())
     content: list[Annotated["Block", Field(discriminator="type")]]
 
-    def get_prompt_fields(self):
-        paragraphs = filter(is_paragraph, self.content)
-        prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
-
     def get_markdown(self):
         return "".join(map(lambda x: etree.tostring(x.get_html()).decode(), self.content))
 
@@ -518,11 +470,6 @@ class TableCell(CustomModel):
     type: Literal["tableCell"] = Field(default="tableCell")
     attrs: TableCellAttrs = Field(default=TableCellAttrs())
     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
-
-    def get_prompt_fields(self):
-        paragraphs = filter(is_paragraph, self.content)
-        prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
     def get_markdown(self):
         return "".join(map(lambda x: etree.tostring(x.get_html()).decode(), self.content))
@@ -651,12 +598,7 @@ class Heading(CustomModel):
 
     type: Literal["heading"] = Field(default="heading")
     attrs: Attrs = Field(default=Attrs(level=1))
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(
-        default=[], exclude_if=lambda v: not v
-    )
-
-    def get_prompt_fields(self):
-        return list(filter(is_prompt_field, self.content))
+    content: list[Annotated["Inline", Field(discriminator="type")]] = Field(default=[], exclude_if=lambda v: not v)
 
     def get_markdown(self):
         return "\n".join(
@@ -691,7 +633,7 @@ class Heading(CustomModel):
                 inline.marks = list(filter(lambda x: x.type != "textStyle", inline.marks))
 
         # merge consequent text nodes with same marks
-        new_content: list[Inline | PromptField] = []
+        new_content: list[Inline] = []
         if self.content:
             new_content.append(self.content[0])
         for i in range(1, len(self.content)):
@@ -722,11 +664,6 @@ class Blockquote(CustomModel):
     attrs: BlockquoteAttrs = Field(default_factory=lambda: BlockquoteAttrs())
 
     content: list[Annotated["Block", Field(discriminator="type")]]
-
-    def get_prompt_fields(self):
-        paragraphs = filter(is_paragraph, self.content)
-        prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
     def get_markdown(self) -> str:
         return "\n".join(map(lambda x: "> " + x.get_markdown(), self.content))
@@ -798,7 +735,46 @@ class HorizontalRule(CustomModel):
         pass
 
 
-class Page(CustomModel):
+# class Page(CustomModel):
+#     class Attrs(CustomModel):
+#         pageHeight: float = Field(default=29.7)
+#         pageWidth: float = Field(default=21)
+#         marginTop: float = Field(default=2.54)
+#         marginBottom: float = Field(default=2.54)
+#         marginLeft: float = Field(default=2.54)
+#         marginRight: float = Field(default=2.54)
+#
+#         def get_html(self):
+#             return {
+#                 "data-page-height": str(self.pageHeight),
+#                 "data-page-width": str(self.pageWidth),
+#                 "data-margin-top": str(self.marginTop),
+#                 "data-margin-bottom": str(self.marginBottom),
+#                 "data-margin-left": str(self.marginLeft),
+#                 "data-margin-right": str(self.marginRight),
+#             }
+#
+#     type: Literal["page"] = Field(default="page")
+#     attrs: Attrs = Field(default=Attrs())
+#     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
+#
+#     def get_markdown(self):
+#         return "\n".join(map(lambda x: x.get_markdown(), self.content))
+#
+#     def get_html(self, with_id: bool = True):
+#         return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
+#
+#     def normalize_indentation(self):
+#         for node in self.content:
+#             if node.type == "bulletList" or node.type == "orderedList":
+#                 node.normalize_indentation(ListItem.Attrs(leftIndent=0))
+#
+#     def cleanup(self):
+#         for block in self.content:
+#             block.cleanup()
+
+
+class Document(CustomModel):
     class Attrs(CustomModel):
         pageHeight: float = Field(default=29.7)
         pageWidth: float = Field(default=21)
@@ -817,17 +793,14 @@ class Page(CustomModel):
                 "data-margin-right": str(self.marginRight),
             }
 
-    type: Literal["page"] = Field(default="page")
+    type: Literal["doc"] = Field(default="doc")
     attrs: Attrs = Field(default=Attrs())
     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
 
-    def get_prompt_fields(self):
-        paragraphs = filter(is_paragraph, self.content)
-        prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
-
     def get_markdown(self):
-        return "\n".join(map(lambda x: x.get_markdown(), self.content))
+        if self.content:
+            return "\n".join(map(lambda x: x.get_markdown(), self.content))
+        return "empty content"
 
     def get_html(self, with_id: bool = True):
         return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
@@ -838,38 +811,8 @@ class Page(CustomModel):
                 node.normalize_indentation(ListItem.Attrs(leftIndent=0))
 
     def cleanup(self):
-        for block in self.content:
-            block.cleanup()
-
-
-class Document(CustomModel):
-    type: Literal["doc"] = Field(default="doc")
-    content: list[Page] = Field(default=[])
-
-    def get_prompt_fields(self):
-        prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
-
-    def get_markdown(self):
-        markdown = "\n".join(map(lambda x: x.get_markdown(), self.content))
-        if markdown == "":
-            # Embedding model requires non-empty content but we need to save empty documents in the knowledge base too
-            return "empty content"
-        return markdown
-
-    def get_html(self, with_id: bool = True):
-        if self.content:
-            return self.content[0].get_html(with_id)
-        # empty div tag so ingestion doesn't fail
-        return E.div()
-
-    def normalize_indentation(self):
-        for page in self.content:
-            page.normalize_indentation()
-
-    def cleanup(self):
-        for page in self.content:
-            page.cleanup()
+        for node in self.content:
+            node.cleanup()
 
 
 class Generation(CustomModel):

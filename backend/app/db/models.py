@@ -4,7 +4,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ARRAY, JSON, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy import ARRAY, JSON, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
@@ -89,6 +89,30 @@ class IngestionStatus(enum.Enum):
     success = "success"
 
 
+class Organization(Base):
+    """
+    Represents a company/organization for shared drives.
+    Auto-created on first shared drive upload from a domain.
+    Access is implicit: any user with matching email domain can access.
+    """
+
+    __tablename__ = "organization"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+
+    # Organization details
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    domain: Mapped[str] = mapped_column(Text, nullable=False)
+
+    # Audit
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"), nullable=False)
+
+    # Relationships
+    created_by_user: Mapped["User"] = relationship("User", foreign_keys=[created_by])
+
+    __table_args__ = (Index("ix_organization_domain_lower", func.lower(text("domain")), unique=True),)
+
+
 class KnowledgeBaseDocumentNew(Base):
     """
     Metadata table that represents both files and folders in the knowledge base.
@@ -128,13 +152,21 @@ class KnowledgeBaseDocumentNew(Base):
     )
     # File size in bytes (null for folders or files that don't have a size for some reason)
     file_size: Mapped[int | None] = mapped_column(nullable=True, default=None)
+    # Organization for shared access (NULL = personal drive, NOT NULL = shared drive)
+    organization_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organization.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
 
     user: Mapped[User] = relationship("User")
+    organization: Mapped["Organization | None"] = relationship("Organization")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")
 
     __table_args__ = (
         # Index for efficient folder listing queries
         Index("kb_doc_user_folder_query_idx", "user_id", "virtual_path"),
+        Index("kb_doc_org_folder_query_idx", "organization_id", "virtual_path"),
         # Index for prefix search
         Index(
             "kb_doc_path_prefix_idx",

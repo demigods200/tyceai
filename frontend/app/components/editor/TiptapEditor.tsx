@@ -63,6 +63,7 @@ export default function TiptapEditor({ children, className }: { children?: React
     editorProps: {
       attributes: {
         class: "focus:outline-hidden max-w-full h-full",
+        spellCheck: "false",
       },
       // Overriding Prosemirror events to allow selection while editable=false
       handleDOMEvents: {
@@ -97,14 +98,14 @@ export default function TiptapEditor({ children, className }: { children?: React
         </div>
         <ContextMenu onOpenChange={setContextOpen} modal>
           <ContextMenuTrigger>
-            <ScrollArea className={editor.isEditable ? "h-[calc(100dvh_-_146px)]" : "h-[calc(100dvh_-_42px)]"}>
+            <ScrollArea className={editor.isEditable ? "h-[calc(100dvh_-_125px)]" : "h-[calc(100dvh_-_42px)]"}>
               <EditorConsumer>
                 {({ editor: currentEditor }) => (
                   <EditorContent
                     id="tiptap-editor"
                     data-testid="editor"
                     editor={currentEditor}
-                    className={cn("max-w-full", className)}
+                    className={cn("flex flex-col items-center max-w-full relative", className)}
                   />
                 )}
               </EditorConsumer>

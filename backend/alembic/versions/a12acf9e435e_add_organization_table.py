@@ -1,0 +1,66 @@
+"""add organization table
+
+Revision ID: a12acf9e435e
+Revises: 423d2aa18be1
+Create Date: 2026-01-21 01:15:00.076344
+
+"""
+
+from typing import Sequence, Union
+
+import sqlalchemy as sa
+
+from alembic import op
+
+# revision identifiers, used by Alembic.
+revision: str = "a12acf9e435e"
+down_revision: Union[str, None] = "423d2aa18be1"
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    """Upgrade schema."""
+    # Create organization table
+    op.create_table(
+        "organization",
+        sa.Column("id", sa.UUID(), server_default=sa.text("gen_random_uuid()"), nullable=False),
+        sa.Column("name", sa.Text(), nullable=False),
+        sa.Column("domain", sa.Text(), nullable=False),
+        sa.Column("created_by", sa.UUID(), nullable=False),
+        sa.Column("created_at", sa.DateTime(), server_default=sa.func.now(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(), server_default=sa.func.now(), nullable=False),
+        sa.PrimaryKeyConstraint("id"),
+        sa.ForeignKeyConstraint(["created_by"], ["user.id"]),
+    )
+
+    # Create case-insensitive unique index for organization domain
+    op.create_index("ix_organization_domain_lower", "organization", [sa.text("lower(domain)")], unique=True)
+
+    # Add organization_id column to knowledge_base_document_new
+    op.add_column("knowledge_base_document_new", sa.Column("organization_id", sa.UUID(), nullable=True))
+    op.create_foreign_key(
+        "fk_kb_doc_organization",
+        "knowledge_base_document_new",
+        "organization",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
+    )
+
+    # Create composite index for organization folder queries (mirrors user pattern)
+    op.create_index("kb_doc_org_folder_query_idx", "knowledge_base_document_new", ["organization_id", "virtual_path"])
+
+
+def downgrade() -> None:
+    """Downgrade schema."""
+    # Drop organization-based index
+    op.drop_index("kb_doc_org_folder_query_idx", table_name="knowledge_base_document_new", if_exists=True)
+
+    # Drop organization_id foreign key and column
+    op.drop_constraint("fk_kb_doc_organization", "knowledge_base_document_new", type_="foreignkey")
+    op.drop_column("knowledge_base_document_new", "organization_id")
+
+    # Drop organization table
+    op.drop_index("ix_organization_domain_lower", table_name="organization")
+    op.drop_table("organization")

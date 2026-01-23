@@ -20,19 +20,29 @@ function RenderedContent({ edit }: { edit: Edit }) {
   const isDelete = edit.operation === "delete"
   const isReplace = edit.operation === "replace"
   const isInsertAfter = edit.operation === "insert_after"
+  let content_to_remove = edit.content_to_remove
+  let content = edit.content
+
+  if (content?.startsWith("<tr")) {
+    content = `<table>${edit.content}</table>`
+  }
+
+  if (content_to_remove?.startsWith("<tr")) {
+    content_to_remove = `<table>${edit.content_to_remove}</table>`
+  }
 
   // For replace: show both old (red) and new (green)
   if (isReplace) {
     return (
       <div className="space-y-0">
-        {edit.content_to_remove && (
+        {content_to_remove && (
           <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-            {DOMPurify.sanitize(edit.content_to_remove)}
+            {DOMPurify.sanitize(content_to_remove)}
           </EditorPreview>
         )}
-        {edit.content && (
+        {content && (
           <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-            {DOMPurify.sanitize(edit.content)}
+            {DOMPurify.sanitize(content)}
           </EditorPreview>
         )}
       </div>
@@ -40,19 +50,19 @@ function RenderedContent({ edit }: { edit: Edit }) {
   }
 
   // For delete: show only old content (red)
-  if (isDelete && edit.content_to_remove) {
+  if (isDelete && content_to_remove) {
     return (
       <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-        {DOMPurify.sanitize(edit.content_to_remove)}
+        {DOMPurify.sanitize(content_to_remove)}
       </EditorPreview>
     )
   }
 
   // For insert_after: show only new content (green)
-  if (isInsertAfter && edit.content) {
+  if (isInsertAfter && content) {
     return (
       <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
-        {DOMPurify.sanitize(edit.content)}
+        {DOMPurify.sanitize(content)}
       </EditorPreview>
     )
   }
@@ -70,12 +80,17 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const {
     document_id,
     document_path,
-    edits = [],
+    edit,
+    edits: legacyEdits,
   } = (props.content || {}) as {
     document_id?: string
     document_path?: string
-    edits?: Edit[] // optional to handle old chats that do not have edits
+    edit?: Edit // New format: single edit per tool call
+    edits?: Edit[] // Legacy format: for backward compatibility, remove by March 2026
   }
+
+  // Normalize to array: support both new single edit and legacy edits array
+  const edits: Edit[] = edit ? [edit] : (legacyEdits ?? [])
 
   async function applyEdit() {
     try {
@@ -187,12 +202,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
           {document_id ? (
             <>
-              Edited <span className="font-semibold">{fileName}</span>{" "}
-              {edits && edits.length > 0 && (
-                <>
-                  ({edits.length} edit{edits.length > 1 ? "s" : ""})
-                </>
-              )}
+              Edited <span className="font-semibold">{fileName}</span>
             </>
           ) : (
             <>

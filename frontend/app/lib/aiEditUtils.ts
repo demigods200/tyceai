@@ -9,9 +9,16 @@ import { toast } from "sonner"
 
 import { CURRENT_DOCUMENT } from "./constants"
 
-function formatHTML(element: Element, level = 0) {
+function formatHTML(element: DocumentFragment | Element, level = 0) {
   let space = " ".repeat(level * 4)
   let html = ""
+
+  if (element instanceof DocumentFragment) {
+    for (const elem of Array.from(element.childNodes)) {
+      html += formatHTML(elem as Element, level + 1)
+    }
+    return html
+  }
 
   if (element.nodeType === element.TEXT_NODE) {
     return space + element.textContent + "\n"
@@ -51,10 +58,10 @@ export const getFormattedHTML = (editor?: Editor) => {
   const serializer = DOMSerializer.fromSchema(editor.schema)
 
   // Get the page node which is the first child of doc
-  const pageNode = editor.state.doc.firstChild
+  const pageNode = editor.state.doc.content
 
-  const pageDom = serializer.serializeNode(pageNode!)
-  const html = formatHTML(pageDom as HTMLElement)
+  const pageDom = serializer.serializeFragment(pageNode)
+  const html = formatHTML(pageDom)
 
   map += html
   map += `</${CURRENT_DOCUMENT.slice(1)}`

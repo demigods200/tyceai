@@ -31,6 +31,7 @@ from sqlalchemy.orm import joinedload
 from app.agent import get_agent
 from app.agent.context import Dependencies
 from app.agent.model import get_model, get_model_settings, get_provider_name
+from app.agent.processors.truncate_history import ContextExceededError
 from app.db.models import Chat, Message, TokenUsage, UsagePurpose
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage
@@ -428,6 +429,11 @@ async def send_message(
                 error_message = f"{provider_name} had errors. Try again or switch to a different model."
 
                 yield sse_event(event="error", data={"message": error_message})
+                yield sse_event(event="close")
+            except ContextExceededError as e:
+                # Context exceeded and cannot be truncated (single message too large)
+                logger.warning(f"Context exceeded for chat {chat_id}: {e}")
+                yield sse_event(event="error", data={"message": str(e)})
                 yield sse_event(event="close")
             except Exception as e:
                 # Default error message for all other errors (network errors, connection errors, etc.)

@@ -111,8 +111,8 @@ def _get_valid_node_ids(doc: html.HtmlElement) -> list[str]:
 
 
 tool_prompt = f"""
-    Tool to create edit patches for a document. Think of this tool as editing a section or page at a time.
-    This tool call can make multiple edits, where each edit operates on a single node.
+    Tool to create a single edit patch for a document. Each tool call performs ONE edit operation on a single node.
+    Call this tool multiple times to make multiple edits on multiple nodes - you can think and plan between tool calls.
 
     - If user asked to generate content from given attachment. Make exact copy of that attachment with requested changes.
     - DO NOT summarize content from given attachments.
@@ -127,51 +127,49 @@ tool_prompt = f"""
 
     **PLANNING YOUR EDITS:**
     - Think in terms of sections or logical groups of content (e.g., "Introduction section", "Requirements table", "Summary section")
-    - Create ONE tool call per section/page you want to modify
-    - Within that tool call, include multiple edits to modify different nodes in that section
-    - For example: if editing "Section 2", you might replace 3 paragraphs and insert 1 new paragraph - all in one tool call with 4 Edit objects
+    - Each tool call performs ONE edit on ONE node id - call the tool multiple times for multiple edits on multiple nodes.
+    - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document.
+    - You can think and plan between tool calls to decide on the next edit based on the updated document state
+    - Use `valid_node_ids` from the previous tool response to reference newly created nodes in subsequent edits
 
     Args:
         document_id (str | None): The ID of the document to edit, in UUID format.
         document_path (str | None): The path of the document to edit, in string format.
-        edits (list[Edit]):
-            List of Edit objects to apply to the {CURRENT_DOCUMENT}.
-            - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document. Therefore, avoid conflicting edits with respect to each other: if you replace or delete a parent node in edit #1, do NOT edit the children nodes in subsequent edits as they were already removed. Each edit must target a DIFFERENT node_id - do not use the same node_id in multiple list of edits within the same tool call, as the first edit will modify or remove that node.
+        edit (Edit): The edit operation to apply to the {CURRENT_DOCUMENT}.
 
             Each Edit has:
             - operation (str): Type of operation - "insert_after", "replace", or "delete"
             - node_id (str): Single node ID to operate on from the latest {CURRENT_DOCUMENT}
             - content (str): HTML content to insert or replace (not needed for delete operations)
 
-            **OPERATION TYPES:**
-            - insert_after: Insert the `content` after the specified `node_id`
-            - replace: Replace the content of the `node_id` with the new `content`
-            - delete: Delete the existing content of the `node_id` (no content needed)
-
             **SELECTING NODE_IDS:**
             - Each Edit operates on exactly ONE node_id
-            - Select the most appropriate node for each operation (paragraph, heading, list, table, etc.)
+            - Select the most appropriate node for the operation (paragraph, heading, list, table, etc.)
             - You can select node id from: "{CURRENT_DOCUMENT}" if it's a first tool call, or "valid_node_ids" from previous tool call if it's a subsequent tool call.
-            - You can edit multiple consecutive or non-consecutive nodes by creating multiple Edit objects
             - For tables: prefer editing at the table level if changing multiple rows, or at row level if changing multiple cells
 
-            **EXAMPLES:**
-            Editing multiple paragraphs in a section (in practice node_ids are 8-char alphanumeric strings):
+            **MULTIPLE TOOL CALLS EXAMPLES:**
+
+            Example 1 - Editing multiple paragraphs requires multiple tool calls:
             ```
-            edits=[
-                Edit(operation="replace", node_id="para_1", content="<p>New content for first paragraph</p>"),
-                Edit(operation="replace", node_id="para_2", content="<p>New content for second paragraph</p>"),
-                Edit(operation="insert_after", node_id="para_2", content="<p>Additional new paragraph</p>")
-            ]
+            # First tool call
+            edit_document_tool(edit=Edit(operation="replace", node_id="a7k9m2x1", content="<p>New content for first paragraph</p>"))
+            # Second tool call
+            edit_document_tool(edit=Edit(operation="replace", node_id="b3n8p5q2", content="<p>New content for second paragraph</p>"))
+            # Third tool call - can use node_id from valid_node_ids if b3n8p5q2 was replaced
+            edit_document_tool(edit=Edit(operation="insert_after", node_id="c4r7t9w6", content="<p>Additional new paragraph</p>"))
             ```
 
-            Editing a section with mixed operations:
+            Example 2 - Complex multi-operation workflow (delete, insert_after, replace):
             ```
-            edits=[
-                Edit(operation="delete", node_id="old_heading"),
-                Edit(operation="insert_after", node_id="intro_para", content="<h2>New Section</h2>"),
-                Edit(operation="replace", node_id="content_para", content="<p>Updated content</p>")
-            ]
+            # First tool call - Delete an outdated section
+            edit_document_tool(edit=Edit(operation="delete", node_id="d5s8u1v3"))
+            # Second tool call - Insert new content after a specific heading
+            edit_document_tool(edit=Edit(operation="insert_after", node_id="e6t9w2x4", content="<p>This is a new paragraph inserted after the heading.</p>"))
+            # Third tool call - Replace an existing table with updated data
+            edit_document_tool(edit=Edit(operation="replace", node_id="f7u1y3z5", content="<table><tr><td>Updated</td><td>Table</td></tr></table>"))
+            # Fourth tool call - Use node_id from valid_node_ids returned by previous tool call
+            edit_document_tool(edit=Edit(operation="insert_after", node_id="g8v2a4b6", content="<p>Follow-up content after the new table.</p>"))
             ```
 """
 
@@ -180,62 +178,60 @@ def edit_document_tool(
     ctx: RunContext[Dependencies],
     document_id: str | None,
     document_path: str | None,
-    edits: list[Edit],
+    edit: Edit,
 ):
     doc = ctx.deps.document
     if doc is None:
         return ToolDenied(f"Cannot call the edit tool without a {CURRENT_DOCUMENT} tag.")
 
-    if not edits:
-        raise ModelRetry("edits list cannot be empty")
+    try:
+        element = doc.get_element_by_id(edit.node_id)
+    except KeyError:
+        logger.warning(f"Node {edit.node_id} not found in the document. Retrying request...")
+        raise ModelRetry(f"Node {edit.node_id} not found in the document. Use a valid node_id from the document.")
 
-    processed_edits = []
+    edit_result = {
+        "operation": edit.operation,
+        "node_id": edit.node_id,
+    }
 
-    for edit in edits:
-        try:
-            element = doc.get_element_by_id(edit.node_id)
-        except KeyError:
-            # We skip when node not found. Node could have been: 1) removed by previous edit, 2) wrongly predicted, etc...
-            logger.warning(f"Node {edit.node_id} not found. Skipping.")
-            continue
+    match edit.operation:
+        case "insert_after":
+            if not edit.content:
+                logger.warning(
+                    f"content is required for {edit.operation} operation on node_id: {edit.node_id}. Retrying request..."
+                )
+                raise ModelRetry(f"content is required for {edit.operation} operation on node_id: {edit.node_id}")
 
-        edit_result = {
-            "operation": edit.operation,
-            "node_id": edit.node_id,
-        }
+            new_element = _parse_and_add_ids(edit.content)
+            element.addnext(new_element)
+            edit_result["content"] = html.tostring(new_element).decode()
 
-        match edit.operation:
-            case "insert_after":
-                if not edit.content:
-                    raise ModelRetry(f"content is required for {edit.operation} operation on node_id: {edit.node_id}")
+        case "replace":
+            if not edit.content:
+                logger.warning(
+                    f"content is required for {edit.operation} operation on node_id: {edit.node_id}. Retrying request..."
+                )
+                raise ModelRetry(f"content is required for {edit.operation} operation on node_id: {edit.node_id}")
 
-                new_element = _parse_and_add_ids(edit.content)
-                element.addnext(new_element)
-                edit_result["content"] = html.tostring(new_element).decode()
+            # Capture the old content before replacing
+            content_to_remove = html.tostring(element).decode()
 
-            case "replace":
-                if not edit.content:
-                    raise ModelRetry(f"content is required for {edit.operation} operation on node_id: {edit.node_id}")
+            new_element = _parse_and_add_ids(edit.content)
+            parent = element.getparent()
+            if parent is not None:
+                parent.replace(element, new_element)
+            else:
+                logger.warning(f"Cannot replace root element with node_id: {edit.node_id}. Retrying request...")
+                raise ModelRetry(f"Cannot replace root element with node_id: {edit.node_id}")
 
-                # Capture the old content before replacing
-                content_to_remove = html.tostring(element).decode()
+            edit_result["content"] = html.tostring(new_element).decode()
+            edit_result["content_to_remove"] = content_to_remove
 
-                new_element = _parse_and_add_ids(edit.content)
-                parent = element.getparent()
-                if parent is not None:
-                    parent.replace(element, new_element)
-                else:
-                    raise ModelRetry(f"Cannot replace root element with node_id: {edit.node_id}")
-
-                edit_result["content"] = html.tostring(new_element).decode()
-                edit_result["content_to_remove"] = content_to_remove
-
-            case "delete":
-                content_to_remove = html.tostring(element).decode()
-                element.drop_tree()
-                edit_result["content_to_remove"] = content_to_remove
-
-        processed_edits.append(edit_result)
+        case "delete":
+            content_to_remove = html.tostring(element).decode()
+            element.drop_tree()
+            edit_result["content_to_remove"] = content_to_remove
 
     # This will persist for subsequent tool calls in the same agent.iter()
     doc_html = html.tostring(doc).decode()
@@ -246,7 +242,7 @@ def edit_document_tool(
     return {
         "document_id": document_id,
         "document_path": document_path,
-        "edits": processed_edits,
+        "edit": edit_result,
         "valid_node_ids": valid_node_ids,
     }
 

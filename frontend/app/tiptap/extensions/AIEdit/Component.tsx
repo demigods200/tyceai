@@ -17,7 +17,8 @@ export default function Component(props: NodeViewProps) {
   // whether edit has more than one node
   const hasMoreNodes = (parsedDoc.content.content.at(0)?.content.content.length ?? 0) > 1
   const showInline = node.attrs.operation_type === "replace" && !hasMoreNodes && node.attrs.changes.startsWith("<p")
-  const isListItem = showInline && editor.$pos(getPos()).node.type.name === "listItem"
+  const pos = getPos()
+  const isListItem = showInline && pos !== undefined && editor.$pos(pos).node.type.name === "listItem"
 
   useLayoutEffect(() => {
     ref.current?.querySelectorAll("del").forEach((del) => {
@@ -26,7 +27,7 @@ export default function Component(props: NodeViewProps) {
     })
   }, [])
 
-  const isTableCell = editor.$pos(getPos()).parent?.node.type.name === "tableRow"
+  const isTableCell = pos !== undefined && editor.$pos(pos).parent?.node.type.name === "tableRow"
 
   return (
     <NodeViewWrapper
@@ -102,7 +103,7 @@ export default function Component(props: NodeViewProps) {
             data-testid="edit-tool-reject"
             className="tracking-tight text-[#EC6060] border border-[#F8D2D2] text-xs bg-white hover:bg-red-600 hover:text-white px-2 py-0 h-6 gap-1 [&_svg]:size-4"
             onClick={() => {
-              const tr = rejectAIEdit(editor, getPos(), editor.state.tr)
+              const tr = rejectAIEdit(editor, pos!, editor.state.tr)
               editor.view.dispatch(tr)
             }}>
             <IconX />
@@ -113,7 +114,7 @@ export default function Component(props: NodeViewProps) {
             data-testid="edit-tool-accept"
             className="tracking-tight bg-[#DFF7DF] text-[#3D663D] text-xs hover:bg-green-600 hover:text-white px-2 py-0 h-6 gap-1 [&_svg]:size-4"
             onClick={() => {
-              const tr = acceptAIEdit(editor, getPos(), editor.state.tr)
+              const tr = acceptAIEdit(editor, pos!, editor.state.tr)
               editor.view.dispatch(tr)
             }}>
             <IconCheck />

@@ -16,7 +16,7 @@ from psycopg.errors import ForeignKeyViolation
 from pydantic_ai import Agent, TextPart
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.openai import OpenAIResponsesModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 from sqlalchemy import delete, insert, select, text, update
@@ -55,7 +55,7 @@ logger = logging.getLogger(__name__)
 class IngestionService:
     semaphore: asyncio.Semaphore
     file_extraction: FileExtraction
-    openai_model: OpenAIChatModel
+    openai_model: OpenAIResponsesModel
 
     def __init__(
         self,
@@ -68,11 +68,11 @@ class IngestionService:
         if not http_client:
             http_client = create_retrying_client()
         self.file_extraction = file_extraction
-        self.openai_nano_model = OpenAIChatModel(
+        self.openai_nano_model = OpenAIResponsesModel(
             "gpt-4.1-nano",
             provider=OpenAIProvider(http_client=http_client),
         )
-        self.openai_mini_model = OpenAIChatModel(
+        self.openai_mini_model = OpenAIResponsesModel(
             "gpt-4.1-mini",
             provider=OpenAIProvider(http_client=http_client),
         )
