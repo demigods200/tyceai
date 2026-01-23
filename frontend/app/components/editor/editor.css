@@ -283,11 +283,11 @@
     }
 
     li[style*="--font-weight"]::marker {
-      font-family: var(--font-weight);
+      font-weight: var(--font-weight);
     }
 
-    li[style*="--font-family"]::marker {
-      font-family: var(--font-family);
+    li[style*="--font-style"]::marker {
+      font-style: var(--font-style);
     }
 
     /* Node highlighting for node_ids from search citations */
