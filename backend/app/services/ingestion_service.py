@@ -6,7 +6,6 @@ from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
-from uuid import UUID
 
 import boto3
 import numpy as np
@@ -82,7 +81,7 @@ class IngestionService:
         s3 = boto3.resource("s3", endpoint_url=settings.s3_endpoint)
         self.bucket = s3.Bucket(settings.s3_bucket_name)
 
-    async def ingest_document(self, document_id: str, user_id: str) -> None:
+    async def ingest_document(self, document_id: str) -> None:
         """Process and ingest a document into the knowledge base architecture.
         The document metadata should already exist in the database."""
 
@@ -104,9 +103,7 @@ class IngestionService:
                     .values(ingestion_status=IngestionStatus.ingesting)
                 )
 
-            document_path, document_content = await self.get_document_content(
-                user_id=UUID(user_id), document_id=document_id
-            )
+            document_path, document_content = await self.get_document_content(document_id=document_id)
 
             if document_content is None:
                 raise ValueError(f"Document {document_id} has no content and cannot be ingested")
@@ -275,12 +272,15 @@ class IngestionService:
             logger.error(f"Error in background PDF compression task for {document_id}: {e}")
             sentry_sdk.capture_exception(e)
 
-    async def get_document_content(self, user_id: UUID, document_id: str) -> tuple[str, bytes | None]:
-        """Get document name and content bytes by document ID."""
+    async def get_document_content(self, document_id: str) -> tuple[str, bytes | None]:
+        """Get document name and content bytes by document ID.
+
+        Note: This method is for internal ingestion use only and does not validate user access.
+        For user-facing operations, use KnowledgeBaseService.get_document_content instead.
+        """
         async with AsyncSessionLocal.begin() as session:
             query = select(KnowledgeBaseDocumentNew).where(
                 KnowledgeBaseDocumentNew.id == document_id,
-                KnowledgeBaseDocumentNew.user_id == user_id,
                 KnowledgeBaseDocumentNew.is_folder == False,
             )
             document = await session.scalar(query)
@@ -288,7 +288,7 @@ class IngestionService:
         if not document:
             raise HTTPException(
                 status_code=404,
-                detail="Document not found or you don't have access to it",
+                detail="Document not found",
             )
 
         document_path = document.virtual_path

@@ -4,7 +4,7 @@ import { hydrateRoot } from "react-dom/client"
 import { HydratedRouter } from "react-router/dom"
 
 import "abortcontroller-polyfill"
-import "es-iterator-helpers/auto"
+import "core-js/stable"
 
 Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN,

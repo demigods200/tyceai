@@ -2,6 +2,7 @@ import type { Range } from "@tiptap/core"
 import { Plugin, PluginKey } from "prosemirror-state"
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view"
 
+import { cmToPixels } from "@/lib/docx/utils"
 import { applySuggestions, revertSuggestions } from "./internal"
 import { getChange, getChanges, mergeRanges } from "./utils"
 
@@ -9,15 +10,33 @@ const pluginKey = new PluginKey<{ decorations: DecorationSet }>("hoverActionPlug
 
 function createDecoration(view: EditorView, range: Range) {
   const editorRect = view.dom.getBoundingClientRect()
-  const rect = (view.domAtPos(range.to - 1).node as Element).getBoundingClientRect()
+  const node = view.domAtPos(range.to - 1).node as HTMLElement
+  let rect = node.getBoundingClientRect()
+
+  if (node instanceof HTMLTableElement) {
+    // table has display contents so can't fetch it's client rect
+    // use it's last row as reference
+    const tableRow = node.rows.item(node.rows.length - 1)
+    if (tableRow) {
+      rect = tableRow?.getBoundingClientRect()
+    }
+  }
+
   const deco = Decoration.widget(
     range.to - 1,
     () => {
       const container = document.createElement("div")
       container.className =
-        "hover-actions z-100 absolute bg-transparent rounded-md text-xs flex gap-1 py-2 font-inter animate-in slide-in-from-top-20 fade-in ease-out"
-      container.style.top = `${rect.top - editorRect.top + rect.height}px`
-      container.style.left = `${editorRect.width - rect.left - editorRect.left}px`
+        "hover-actions z-100 absolute bg-transparent rounded-md text-xs flex gap-1 py-2 font-inter animate-in slide-in-from-top-20 fade-in ease-out font-normal -translate-x-1/2"
+      if (node instanceof HTMLTableRowElement) {
+        // table row has position: relative in them so adjust accordingly
+        container.style.top = "100%"
+        container.style.left = `${rect.left}px`
+      } else {
+        container.style.top = `${rect.top - editorRect.top + rect.height}px`
+        container.style.left = `${rect.left + cmToPixels(view.state.doc.attrs.marginLeft)}px`
+      }
+      container.style.marginLeft = `calc(-1 * (${node.style.marginLeft || 0} + ${node.style.paddingLeft || 0}))`
       const btnClass = "tracking-tight text-xs px-2 h-6 rounded-lg"
 
       const accept = document.createElement("button")

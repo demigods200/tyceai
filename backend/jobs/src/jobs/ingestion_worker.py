@@ -75,7 +75,7 @@ async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
                 continue
 
             try:
-                await svc.ingest_document(doc_id, user_id)
+                await svc.ingest_document(doc_id)
                 logger.info(
                     "ingestion completed",
                     extra={"document_id": doc_id, "message_id": message_id},

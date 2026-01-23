@@ -27,15 +27,8 @@ from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import UserMessage
 from app.models.document import format_toc_for_llm
 from app.services.file_extraction_service import FileExtraction
-from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.utils.constants import (
-    CONTEXT_PROMPT,
-    CURRENT_DOCUMENT,
-    INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT,
-    TOOL_USE_INSTRUCTIONS,
-    USER_INSTRUCTIONS,
-)
+from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, TOOL_USE_INSTRUCTIONS, USER_INSTRUCTIONS
 from app.utils.documents import image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
@@ -59,6 +52,7 @@ class ChatService:
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
         self.kb_service = KnowledgeBaseService()
+        self.file_extraction = FileExtraction()
         self.search_chunks_limit = search_chunks_limit
 
     @deprecated
@@ -305,9 +299,7 @@ class ChatService:
             if content:
                 return content
 
-        semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
-        ingestion_service = IngestionService(semaphore)
-        document_path, document_bytes = await ingestion_service.get_document_content(
+        document_path, document_bytes = await self.kb_service.get_document_content(
             user_id=uuid.UUID(self.current_user.id),
             document_id=str(chat_request.document_id),
         )
@@ -318,7 +310,7 @@ class ChatService:
         if document_path.endswith(".pdf"):
             return BinaryContent(data=document_bytes, media_type="application/pdf")
         else:
-            context = await ingestion_service.file_extraction.extract_html(upload_file)
+            context = await self.file_extraction.extract_html(upload_file)
             return format_as_xml(
                 {
                     "id": chat_request.document_id,

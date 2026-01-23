@@ -209,14 +209,14 @@ export default async function exportToDocx(content: Node) {
           type: SectionType.CONTINUOUS,
           page: {
             size: {
-              height: cmToTwips(content.firstChild?.attrs.pageHeight),
-              width: cmToTwips(content.firstChild?.attrs.pageWidth),
+              height: cmToTwips(content.attrs.pageHeight),
+              width: cmToTwips(content.attrs.pageWidth),
             },
             margin: {
-              top: cmToTwips(content.firstChild?.attrs.marginTop),
-              bottom: cmToTwips(content.firstChild?.attrs.marginBottom),
-              left: cmToTwips(content.firstChild?.attrs.marginLeft),
-              right: cmToTwips(content.firstChild?.attrs.marginRight),
+              top: cmToTwips(content.attrs.marginTop),
+              bottom: cmToTwips(content.attrs.marginBottom),
+              left: cmToTwips(content.attrs.marginLeft),
+              right: cmToTwips(content.attrs.marginRight),
             },
           },
         },

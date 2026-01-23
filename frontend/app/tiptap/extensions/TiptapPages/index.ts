@@ -3,9 +3,9 @@ import type { Transaction } from "@tiptap/pm/state"
 import { Plugin as ProsemirrorPlugin, PluginKey as ProsemirrorPluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, EditorView } from "@tiptap/pm/view"
 
+import { cmToPixels } from "@/lib/docx/utils"
 import { PageTracker } from "./tracker"
 import type { Margins, PagesOptions, PagesStorage, PageStabilityCheck } from "./types"
-import { convertCmToPixels } from "./utils"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -117,7 +117,7 @@ function calculatePageCount({ view, storage }: { view: EditorView; storage: Page
   const { pageHeight, marginTop, marginBottom } = view.state.doc.attrs
 
   const availableHeight =
-    convertCmToPixels(pageHeight - marginTop - marginBottom, 96) - storage.headerHeight - storage.footerHeight
+    cmToPixels(pageHeight - marginTop - marginBottom) - storage.headerHeight - storage.footerHeight
 
   const paginationContainer = editorDom.querySelector("[data-tiptap-pagination]")
   const currentPageCount = getRenderedPageCount(view)
@@ -147,14 +147,14 @@ Read more about non-floating elements here: https://developer.mozilla.org/en-US/
       }
 
       const OVERFLOW_TOLERANCE = -10
-      const UNDERFLOW_THRESHOLD = -(convertCmToPixels(pageHeight, 96) - 10)
+      const UNDERFLOW_THRESHOLD = -(cmToPixels(pageHeight) - 10)
 
       if (overflow > UNDERFLOW_THRESHOLD && overflow < OVERFLOW_TOLERANCE) {
         return Math.max(1, currentPageCount)
       }
 
       if (overflow < UNDERFLOW_THRESHOLD) {
-        const pageHeightWithGap = convertCmToPixels(pageHeight, 96) + 50
+        const pageHeightWithGap = cmToPixels(pageHeight) + 50
         const pagesToRemove = Math.floor(overflow / pageHeightWithGap)
         return Math.max(1, currentPageCount + pagesToRemove)
       }
@@ -239,17 +239,17 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
 
   const uniqueClassSelector = `.${storage.uniqueId}`
   const pageMaxHeight =
-    convertCmToPixels(pageHeight - marginTop - marginBottom, 96) - storage.headerHeight - storage.footerHeight - 20
+    cmToPixels(pageHeight - marginTop - marginBottom) - storage.headerHeight - storage.footerHeight - 20
 
   editorDom.style.setProperty("--page-max-height", `${pageMaxHeight}px`)
 
   styleElement.textContent = `
     ${uniqueClassSelector} {
-      width: ${convertCmToPixels(pageWidth)}px;
+      width: ${cmToPixels(pageWidth)}px;
       margin: 50px auto;
       background-color: #fff;
-      border: 1px solid #e5e5e5;
-      padding: 0px ${convertCmToPixels(marginRight, 96)}px 0px ${convertCmToPixels(marginLeft, 96)}px;
+      border: 1px solid #c8c8c8;
+      padding: 0px ${cmToPixels(marginRight)}px 0px ${cmToPixels(marginLeft)}px;
     }
 
     ${uniqueClassSelector} .collaboration-carets__caret {
@@ -278,8 +278,8 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
     }
 
     ${uniqueClassSelector} .tiptap-pagination-gap {
-      border-top: 1px solid #e5e5e5;
-      border-bottom: 1px solid #e5e5e5;
+      border-top: 1px solid #c8c8c8;
+      border-bottom: 1px solid #c8c8c8;
     }
 
     ${uniqueClassSelector} .tiptap-page-footer::after {
@@ -288,12 +288,12 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
 
     ${uniqueClassSelector} .tiptap-page-footer,
     ${uniqueClassSelector} .tiptap-page-header {
-      background-color: hsl(var(--background));
+      background-color: white;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      width: 100%;
-      padding: 0 ${convertCmToPixels(marginRight, 96)}px 0 ${convertCmToPixels(marginLeft, 96)}px;
+      width: calc(100% - 2px);
+      padding: 0 ${cmToPixels(marginRight)}px 0 ${cmToPixels(marginLeft)}px;
     }
 
     ${uniqueClassSelector} .tiptap-page-header-center,
@@ -379,7 +379,7 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
   updateMinHeight(view.dom)
 }
 
-function createPaginationDecorations({ storage }: { storage: PagesStorage }): Decoration[] {
+function createPaginationDecorations({ view: _, storage }: { view: EditorView; storage: PagesStorage }): Decoration[] {
   return [
     Decoration.widget(
       0,
@@ -388,9 +388,9 @@ function createPaginationDecorations({ storage }: { storage: PagesStorage }): De
         const pageGap = storage.pageGap
         const headerHeight = storage.headerHeight
         const footerHeight = storage.footerHeight
-        const contentHeight = convertCmToPixels(pageHeight - marginTop - marginBottom, 96) - headerHeight - footerHeight
+        const contentHeight = cmToPixels(pageHeight - marginTop - marginBottom) - headerHeight - footerHeight
         const pageBreakBackgroundColor = storage.pageBreakBackground ?? "#ffffff"
-        const pageWidth = convertCmToPixels(width, 96)
+        const pageWidth = cmToPixels(width)
 
         const paginationContainer = document.createElement("div")
         paginationContainer.dataset.tiptapPagination = "true"
@@ -420,7 +420,7 @@ function createPaginationDecorations({ storage }: { storage: PagesStorage }): De
           const breakerDiv = document.createElement("div")
           breakerDiv.classList.add("breaker")
           breakerDiv.style.width = `calc(${pageWidth}px)`
-          breakerDiv.style.marginLeft = `-${convertCmToPixels(marginLeft, 96)}px`
+          breakerDiv.style.marginLeft = `-${cmToPixels(marginLeft)}px`
           breakerDiv.style.position = "relative"
           breakerDiv.style.float = "left"
           breakerDiv.style.clear = "both"
@@ -432,8 +432,8 @@ function createPaginationDecorations({ storage }: { storage: PagesStorage }): De
           if (!firstPage) {
             footerDiv = document.createElement("div")
             footerDiv.classList.add("tiptap-page-footer")
-            footerDiv.style.height = `${footerHeight + convertCmToPixels(marginBottom, 96)}px`
-            footerDiv.style.padding = `0 ${convertCmToPixels(marginRight, 96)}px 0 ${convertCmToPixels(marginLeft, 96)}px`
+            footerDiv.style.height = `${footerHeight + cmToPixels(marginBottom)}px`
+            footerDiv.style.padding = `0 ${cmToPixels(marginRight)}px 0 ${cmToPixels(marginLeft)}px`
 
             const footerContent =
               typeof storage.footer === "function"
@@ -456,8 +456,8 @@ function createPaginationDecorations({ storage }: { storage: PagesStorage }): De
 
           headerDiv = document.createElement("div")
           headerDiv.classList.add("tiptap-page-header")
-          headerDiv.style.height = `${headerHeight + convertCmToPixels(marginTop, 96)}px`
-          headerDiv.style.padding = `0 ${convertCmToPixels(marginRight, 96)}px 0 ${convertCmToPixels(marginLeft, 96)}px`
+          headerDiv.style.height = `${headerHeight + cmToPixels(marginTop)}px`
+          headerDiv.style.padding = `0 ${cmToPixels(marginRight)}px 0 ${cmToPixels(marginLeft)}px`
 
           const headerContent =
             typeof storage.header === "function"
@@ -764,6 +764,7 @@ const Pages = Extension.create<PagesOptions, PagesStorage>({
         state: {
           init() {
             const decorations = createPaginationDecorations({
+              view: editor.view,
               storage,
             })
             return DecorationSet.create(editor.state.doc, decorations)
@@ -779,6 +780,7 @@ const Pages = Extension.create<PagesOptions, PagesStorage>({
 
             if (requiredPages !== currentPages || hasPageRelatedMetadata(transaction)) {
               const decorations = createPaginationDecorations({
+                view: editor.view,
                 storage,
               })
               return DecorationSet.create(transaction.doc, [...decorations])
