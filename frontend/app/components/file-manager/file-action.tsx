@@ -30,6 +30,12 @@ export function FileActions({ file, path, onDelete }: Props) {
   const [open, setOpen] = useState(false)
   const { handleDelete } = useFileOperations(path)
 
+  // Extract parent folder path from file's actual path instead of URL path
+  // This ensures rename works correctly even from search results
+  // Remove trailing slash for folders before splitting
+  const normalizedPath = file.path.replace(/\/$/, "")
+  const parentPath = normalizedPath.split("/").slice(0, -1)
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -49,7 +55,7 @@ export function FileActions({ file, path, onDelete }: Props) {
         <RenameDialog
           documentId={file.documentId}
           currentName={file.name}
-          currentPath={path}
+          currentPath={parentPath}
           isFolder={file.isFolder}
           onPopoverClose={() => setOpen(false)}>
           <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
@@ -67,7 +73,7 @@ export function FileActions({ file, path, onDelete }: Props) {
           <CopyDialog
             documentId={file.documentId}
             currentName={file.name}
-            currentPath={path}
+            currentPath={parentPath}
             onPopoverClose={() => setOpen(false)}>
             <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
               <IconCopy />

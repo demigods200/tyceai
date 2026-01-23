@@ -36,6 +36,11 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
       </ContextMenu>
     )
   const file = files[0]
+  // Extract parent folder path from file's actual path instead of URL path
+  // This ensures rename works correctly even from search results
+  // Remove trailing slash for folders before splitting
+  const normalizedPath = file.path.replace(/\/$/, "")
+  const parentPath = normalizedPath.split("/").slice(0, -1)
   return (
     <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
@@ -45,7 +50,7 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
           <RenameDialog
             documentId={file.documentId}
             currentName={file.name}
-            currentPath={path}
+            currentPath={parentPath}
             isFolder={file.isFolder}
             onPopoverClose={closeContextMenu}>
             <ContextMenuItem onSelect={(e) => e.preventDefault()}>
@@ -68,7 +73,7 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
           <CopyDialog
             documentId={file.documentId}
             currentName={file.name}
-            currentPath={path}
+            currentPath={parentPath}
             onPopoverClose={closeContextMenu}>
             <ContextMenuItem onSelect={(e) => e.preventDefault()}>
               <IconCopy />
