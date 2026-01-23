@@ -180,8 +180,8 @@ const ExtendedList = Extension.create({
 function fixListMarkerStyles(doc: Node) {
   const decorations: Decoration[] = []
   const markToCss: Record<string, string> = {
-    bold: "font-weight: bold",
-    italic: "font-style: italic",
+    bold: "--font-weight: bold",
+    italic: "--font-style: italic",
   }
 
   doc.descendants((node, pos) => {
@@ -198,13 +198,13 @@ function fixListMarkerStyles(doc: Node) {
         fontFamily ??= paraAttr.fontFamily
 
         if (color) {
-          style.push(`color: ${color}`)
+          style.push(`--color: ${color}`)
         }
         if (fontFamily) {
-          style.push(`font-family: ${fontFamily}`)
+          style.push(`--font-family: ${fontFamily}`)
         }
         if (fontSize) {
-          style.push(`font-size: ${fontSize}pt`)
+          style.push(`--font-size: ${fontSize}pt`)
         }
         style = style.concat(
           marks
