@@ -78,8 +78,8 @@ export function useFileList({
         // Determine path for the request
         let requestPath = fullPath
         if (query && isAtRootLevel) {
-          // Global search: user is searching from /files root, search across all drives
-          requestPath = "all"
+          // Global search: user is searching from /files root, pass empty path to search all drives
+          requestPath = ""
         }
 
         const searchParams: Record<string, string | number | boolean> = {

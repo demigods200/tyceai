@@ -347,7 +347,7 @@ async def list_documents(
         ),
     ] = None,
 ):
-    if path and path != "all":
+    if path:
         # Determine allowed parent folder based on path
         allowed_parent = (
             KBVirtualPath.SHARED_DRIVES.value
