@@ -64,14 +64,37 @@ export function useFileList({
   const pathname = location.pathname
   const queryClient = useQueryClient()
 
+  // Detect if we're at the true root (/files) for global search
+  const pathParts = pathname.split("/").filter(Boolean)
+  const isAtRootLevel = pathParts.length === 1 && pathParts[0] === "files"
+
   const { data, error, isFetching, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["files", path, query, sort],
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
       try {
         const fullPath = path.join("/")
         const isSharedDrive = fullPath.startsWith("shared-drives")
+
+        // Determine path for the request
+        let requestPath = fullPath
+        if (query && isAtRootLevel) {
+          // Global search: user is searching from /files root, search across all drives
+          requestPath = "all"
+        }
+
+        console.log(
+          "DEBUG use-file-list: path=",
+          path,
+          "fullPath=",
+          fullPath,
+          "requestPath=",
+          requestPath,
+          "pathname=",
+          pathname,
+        )
+
         const searchParams: Record<string, string | number | boolean> = {
-          path: !query ? fullPath : isSharedDrive ? "shared-drives" : S3Folder.DOCUMENTS,
+          path: requestPath,
           include_folders: true,
           query: query || "",
           depth: !query ? 1 : 0,
