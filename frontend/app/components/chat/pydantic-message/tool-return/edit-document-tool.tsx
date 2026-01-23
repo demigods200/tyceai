@@ -141,6 +141,10 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       // Sort valid edits by position (highest first) to prevent position invalidation
       // Edits at later positions don't affect earlier positions when applied in reverse order
       const sortedEdits = validEdits.sort((a, b) => b.pos - a.pos).map((item) => item.edit)
+      const firstEdit = sortedEdits.at(0)
+      if (firstEdit) {
+        document.getElementById(firstEdit.node_id)?.scrollIntoView({ behavior: "smooth" })
+      }
 
       editor.commands.enableTrackChanges()
       editor

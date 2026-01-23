@@ -8,7 +8,6 @@
 #tiptap-editor,
 .editor-ui {
   .ProseMirror {
-    background-color: white;
     font-family: "Arial";
     /* default tab size of word */
     tab-size: 0.5in;
@@ -24,10 +23,19 @@
 
     ins,
     [data-node-insertion] {
-      display: grid;
+      display: inline;
       color: var(--insert-fg-color);
       background-color: var(--insert-bg-color);
       text-decoration: none;
+
+      & *:not(table, .hover-actions) {
+        display: revert;
+      }
+
+      & *:not(.hover-actions, .hover-actions > *) {
+        color: var(--insert-fg-color) !important;
+        background-color: var(--insert-bg-color);
+      }
 
       span.ProseMirror-widget {
         display: none;
@@ -40,10 +48,19 @@
 
     del,
     [data-node-deletion] {
-      display: grid;
+      display: inline;
       color: var(--delete-fg-color);
       background-color: var(--delete-bg-color);
       text-decoration: none;
+
+      & *:not(.hover-actions) {
+        color: var(--delete-fg-color) !important;
+        background-color: var(--delete-bg-color);
+      }
+
+      & *:not(table, .hover-actions) {
+        display: revert;
+      }
     }
 
     tbody > :is(ins, del) {
@@ -224,6 +241,13 @@
       padding-inline-start: 0 !important;
       margin-top: 0 !important;
       margin-bottom: 0 !important;
+      margin-left: 0 !important;
+      line-height: revert !important;
+    }
+
+    li > ins > p {
+      text-indent: 0 !important;
+      padding-inline-start: 0 !important;
       margin-left: 0 !important;
       line-height: revert !important;
     }

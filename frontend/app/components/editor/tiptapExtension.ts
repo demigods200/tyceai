@@ -54,6 +54,7 @@ const tiptapExtensions = [
       footerHeight: 0,
       header: undefined,
       footer: undefined,
+      pageGap: 10,
       pageBreakBackground: "#f7f7f7",
     },
   }),

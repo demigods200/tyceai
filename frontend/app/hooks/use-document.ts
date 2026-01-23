@@ -225,7 +225,7 @@ export default function useDocument() {
           marginRight: right,
           pageHeight,
           pageWidth,
-        } = documentContent.attrs
+        } = documentContent.attrs ?? {}
         editor?.chain().setMargin({ top, bottom, left, right }).setPageSize(pageHeight, pageWidth).run()
       }
     }
