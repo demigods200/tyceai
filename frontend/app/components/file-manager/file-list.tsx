@@ -53,12 +53,10 @@ function FileList() {
       const decoded = pathParts.slice(2) // Remove "files" and "personal"
       decoded.unshift(S3Folder.DOCUMENTS) // Prepend "documents"
       return decoded
-    } else {
-      // Legacy fallback: ["files", "folder1", ...] -> ["documents", "folder1", ...]
-      const decoded = pathParts.slice(1) // Remove "files"
-      decoded.unshift(S3Folder.DOCUMENTS) // Prepend "documents"
-      return decoded
     }
+
+    // If neither personal nor shared-drives, return empty array (shouldn't happen with new routes)
+    return []
   }, [pathname])
 
   // Use a single selector with shallow comparison to prevent unnecessary re-renders

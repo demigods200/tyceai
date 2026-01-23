@@ -69,16 +69,7 @@ export default function FileManager() {
     if (pathParts.length > 2) {
       currentPath.push(...pathParts.slice(2))
     }
-  } else if (!isRootLevel) {
-    // Legacy fallback: if path doesn't start with "personal" or "shared-drives", assume it's documents
-    // This handles old routes like /files/folder1 -> ["documents", "folder1"]
-    currentPath.push(S3Folder.DOCUMENTS)
-    if (pathParts.length > 1) {
-      currentPath.push(...pathParts.slice(1))
-    }
   }
-
-  console.log("DEBUG: pathname=", pathname, "pathParts=", pathParts, "currentPath=", currentPath)
 
   const query = searchParams.get("q")
   const [isUploadOpen, setIsUploadOpen] = useState(false)
@@ -161,7 +152,6 @@ export default function FileManager() {
         ) : isRootLevel ? (
           <div className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
             <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
-            <span>Documents</span>
           </div>
         ) : (
           <Breadcrumbs

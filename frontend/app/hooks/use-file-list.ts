@@ -82,17 +82,6 @@ export function useFileList({
           requestPath = "all"
         }
 
-        console.log(
-          "DEBUG use-file-list: path=",
-          path,
-          "fullPath=",
-          fullPath,
-          "requestPath=",
-          requestPath,
-          "pathname=",
-          pathname,
-        )
-
         const searchParams: Record<string, string | number | boolean> = {
           path: requestPath,
           include_folders: true,
