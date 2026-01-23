@@ -1,7 +1,7 @@
 """added table_of_contents json field to KB Doc
 
 Revision ID: eaf90f929ce0
-Revises: 423d2aa18be1
+Revises: a12acf9e435e
 Create Date: 2026-01-12 15:49:08.194367
 
 """
@@ -15,7 +15,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "eaf90f929ce0"
-down_revision: Union[str, None] = "423d2aa18be1"
+down_revision: Union[str, None] = "a12acf9e435e"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
