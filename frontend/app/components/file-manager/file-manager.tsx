@@ -78,6 +78,7 @@ export default function FileManager() {
   const posthog = usePostHog()
   const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
     currentPath,
+    pathname,
     query ?? "",
   )
   const navigate = useNavigate()
@@ -86,7 +87,7 @@ export default function FileManager() {
       const content = JSON.stringify(gettingStarted)
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
       const documentMeta = await uploadDocument(file, query ? "" : currentPath.join("/"))
-      await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
+      await queryClient.invalidateQueries({ queryKey: ["files", pathname] })
     },
   })
   const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection } = useFileStore()
@@ -107,7 +108,7 @@ export default function FileManager() {
         const { sort } = useFileStore.getState()
         const queryData = queryClient.getQueryData<InfiniteData<FileListPageData>>([
           "files",
-          currentPath,
+          pathname,
           query ?? "",
           sort,
         ])
@@ -343,7 +344,7 @@ export default function FileManager() {
               await apiClient.post("google/files/import", { json: filesToImport })
               await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
               await queryClient.invalidateQueries({
-                queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : currentPath],
+                queryKey: ["files", pathname],
               })
             }}
           />
