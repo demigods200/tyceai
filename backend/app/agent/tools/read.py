@@ -31,23 +31,20 @@ async def read_tool(
     Returns:
         ToolReturn: Document content as markdown text with metadata about pages returned.
     """
-    # Validate document_id format
     try:
         doc_uuid = uuid.UUID(document_id)
     except ValueError:
         raise ModelRetry(
             f"Invalid document_id '{document_id}'. "
             "Use the complete UUID from the <document_id> tag in the attachment, "
-            "e.g. '53aeee92-eb12-4567-89ab-cdef01234567'."
         )
 
     async with AsyncSessionLocal() as session:
-        # Get document metadata
+        # TODO: Verify Ownership
         doc = await session.get(KnowledgeBaseDocumentNew, doc_uuid)
         if doc is None:
             return ToolReturn({"found": False, "error": "Document not found"})
 
-        # Get total page count
         total_pages_result = await session.execute(
             select(func.count()).where(Chunk.knowledge_base_document_id == doc_uuid)
         )
@@ -65,7 +62,6 @@ async def read_tool(
                 }
             )
 
-        # Build query for chunks
         query = select(Chunk).where(Chunk.knowledge_base_document_id == doc_uuid).order_by(Chunk.chunk_index)
 
         if not pages:
@@ -74,7 +70,6 @@ async def read_tool(
                 f"Document has {total_pages} pages. Check the table_of_contents to find relevant pages."
             )
 
-        # Validate page numbers
         invalid_pages = [p for p in pages if p < 1 or p > total_pages]
         if invalid_pages:
             raise ModelRetry(
@@ -88,7 +83,6 @@ async def read_tool(
         result = await session.execute(query)
         chunks = result.scalars().all()
 
-        # Build content from chunks
         content_parts = []
         pages_returned = []
 
@@ -98,14 +92,9 @@ async def read_tool(
 
             if chunk.content:
                 content_parts.append(chunk.content)
-            else:
-                # Handle visual chunks (PDFs stored as images) that may not have text content
-                content_parts.append(f"## Page {page_num}/{total_pages}\n[Visual content - no text extracted]")
 
-        # Join all content with newlines
         full_content = "\n\n".join(content_parts)
 
-        # Add header to clarify this is agent-retrieved content
         header = f"[Retrieved pages {', '.join(map(str, pages_returned))} from '{Path(doc.virtual_path).name}']"
         formatted_content = f"{header}\n\n{full_content}"
 
