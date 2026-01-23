@@ -164,7 +164,7 @@ class IngestionService:
                 )  # run in parallel with embeddings
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
                 visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
-                await toc_task
+                table_of_contents = await toc_task
             elif file_ext == f".{TyceFile.Document}":
                 extracted_html = await self.file_extraction.extract_html(file)
                 extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
@@ -184,7 +184,11 @@ class IngestionService:
                     ExtractedChunk(content=chunk, metadata=ChunkMetadata()) for chunk in markdown_chunks
                 ]
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
+                toc_task = asyncio.create_task(
+                    self._generate_structured_toc(contextualized_chunks)
+                )  # run in parallel with embeddings
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
+                table_of_contents = await toc_task
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
@@ -194,7 +198,11 @@ class IngestionService:
                     ExtractedChunk(content=chunk, metadata=ChunkMetadata()) for chunk in splitted_chunks
                 ]
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
+                toc_task = asyncio.create_task(
+                    self._generate_structured_toc(contextualized_chunks)
+                )  # run in parallel with embeddings
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
+                table_of_contents = await toc_task
 
             html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
             logger.info(f"Saving chunks for document {document_id}")
@@ -635,7 +643,6 @@ class IngestionService:
 
         # Calculate minimum required entries to ensure adequate coverage
         min_entries = math.ceil(total_chunks / 10)  # Each entry covers at most 10 pages
-        target_entries = min_entries + 5  # Buffer for hierarchy levels
 
         prompt = dedent(
             f"""
