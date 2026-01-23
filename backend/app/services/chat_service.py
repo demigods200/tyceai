@@ -395,7 +395,7 @@ class ChatService:
             tool_instructions += "Do NOT stop before making a tool call."
         else:
             # No specific toolset chosen - allow read_tool for document navigation
-            tool_instructions = "You may use 'read_tool' to read specific pages from attached documents if needed. Do not use 'edit_document_tool' or 'search_tool'. Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            tool_instructions = "Use 'read_tool' to read pages from attached documents. Call it multiple times if needed to find the answer — do not give up after one attempt. Do not use 'edit_document_tool' or 'search_tool'. Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
 
         user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))

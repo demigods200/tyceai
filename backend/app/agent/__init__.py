@@ -106,7 +106,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - DO NOT use any HTML in your response!
 
             ## Tyce Citations (Required)
-            - When generating a response from search results, you MUST add in-line 'Tyce Citations' (aka references) to the original documents.
+            - When generating a response from search results OR from the read tool results, you MUST add in-line 'Tyce Citations' (aka references) to the original documents.
             - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
             - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
             - Use link format `[n](tyce://doc/<document_id>?name=<url_encoded_name>&chunk=<chunk_index>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
@@ -122,6 +122,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
         <read_tool>
             Read specific pages from an attached document.
+
+            ## Critical
+            When an attachment contains <table_of_contents>, the actual page content is NOT included — only a summary and section index.
+            You MUST call read_tool to access the real content. The summary alone is insufficient for detailed questions.
 
             ## When to Use
             - The table_of_contents shows a relevant section you haven't seen yet
@@ -146,19 +150,28 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - For general questions: read 10-15 pages covering the most relevant sections
             - For summarization/overview: read 15-20 pages across key sections
             - For detailed analysis: don't hesitate to read 20-30+ pages if needed
-            - Expand if needed — you can call read_tool multiple times
+
+            ## If Answer Not Found
+            - DO NOT give up after one read. Check the ToC for other sections that might contain the info.
+            - Call read_tool again with different pages before concluding the info isn't in the document.
 
             ## Examples
+            **Multiple calls when first read doesn't have the answer:**
+            ToC: `1. MEP [76-80]`, `2. Electrical [81-90]`, `3. Site Plan [91-95]`
+            Query: "What are the exterior lighting specs?"
+            - read_tool(pages=[76, 77, 78, 79, 80])  // Try MEP first
+            - Result doesn't mention exterior lighting
+            - read_tool(pages=[81, 82, 83, 84, 85, 86, 87, 88, 89, 90])  // Try Electrical
+            - read_tool(pages=[91, 92, 93, 94, 95])  // Try Site Plan
+            - Now you can answer or confirm it's not in the document
+
             ToC: `3. Terms and Conditions [12-18]`
             Query: "What are the payment terms?"
-            → read_tool(document_id="abc-123", pages=[12, 13, 14, 15, 16, 17, 18])  // Read entire section
+            - read_tool(document_id="abc-123", pages=[12, 13, 14, 15, 16, 17, 18])  // Read entire section
 
             ToC: `1. Executive Summary [1-3]`, `2. Technical Approach [8-12]`, `3. Pricing [13-18]`
             Query: "Summarize this proposal"
-            → read_tool(document_id="abc-123", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
-
-            Search results already contain the answer:
-            → Don't call read_tool — use the search results directly
+            - read_tool(document_id="abc-123", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
         </read_tool>
 
         <edit_document_tool>

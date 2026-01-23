@@ -95,9 +95,7 @@ async def read_tool(
 
         full_content = "\n\n".join(content_parts)
 
-        header = f"[Retrieved pages {', '.join(map(str, pages_returned))} from '{Path(doc.virtual_path).name}']"
-        formatted_content = f"{header}\n\n{full_content}"
-
+        # Return everything in the dict - do NOT use content=[] as it becomes a UserPromptPart
         return ToolReturn(
             {
                 "found": True,
@@ -105,6 +103,6 @@ async def read_tool(
                 "file_name": Path(doc.virtual_path).name,
                 "total_pages": total_pages,
                 "pages_returned": pages_returned,
-            },
-            content=[formatted_content],
+                "content": full_content,
+            }
         )
