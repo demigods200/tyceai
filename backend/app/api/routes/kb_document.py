@@ -362,9 +362,7 @@ async def list_documents(
     # Default to most recent first (updated_at DESC) if no sort_by specified
     if sort_by is None:
         sort_by = ListDocumentsSortBy.UPDATED_AT
-    print("PATHHHHHH")
-    print("===============")
-    print(path)
+
     documents, has_more = await knowledge_base_service.list_documents(
         user_id=current_user.id,
         session=session,
