@@ -48,14 +48,14 @@ export default function FileManager() {
   const [searchParams, setSearchParams] = useSearchParams()
   sessionStorage.setItem("latestDocumentsPath", pathname)
 
-  // Check if we're at the root level (just /files) and no view is selected
-  const viewParam = searchParams.get("view")
-  const isRootLevel = pathParts.length === 1 && pathParts[0] === "files" && !viewParam
+  // Check if we're at the root level (just /files)
+  const isRootLevel = pathParts.length === 1 && pathParts[0] === "files"
 
   // Determine drive type from path
+  const isPersonalDrive = pathParts[0] === "files" && pathParts[1] === "personal"
   const isSharedDrive = pathParts[0] === "files" && pathParts[1] === "shared-drives"
 
-  // Build currentPath: remove "files" and optionally "shared-drives", then prepend root
+  // Build currentPath: remove "files" and map route to backend path
   const currentPath: string[] = []
   if (isSharedDrive) {
     // For shared-drives: ["files", "shared-drives", "folder1", ...] -> ["shared-drives", "folder1", ...]
@@ -63,13 +63,14 @@ export default function FileManager() {
     if (pathParts.length > 2) {
       currentPath.push(...pathParts.slice(2))
     }
-  } else {
-    // For documents: ["files", "folder1", ...] -> ["documents", "folder1", ...]
+  } else if (isPersonalDrive) {
+    // For personal: ["files", "personal", "folder1", ...] -> ["documents", "folder1", ...]
     currentPath.push(S3Folder.DOCUMENTS)
-    if (pathParts.length > 1) {
-      currentPath.push(...pathParts.slice(1))
+    if (pathParts.length > 2) {
+      currentPath.push(...pathParts.slice(2))
     }
   }
+
   const query = searchParams.get("q")
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
@@ -77,6 +78,7 @@ export default function FileManager() {
   const posthog = usePostHog()
   const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
     currentPath,
+    pathname,
     query ?? "",
   )
   const navigate = useNavigate()
@@ -85,7 +87,7 @@ export default function FileManager() {
       const content = JSON.stringify(gettingStarted)
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
       const documentMeta = await uploadDocument(file, query ? "" : currentPath.join("/"))
-      await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
+      await queryClient.invalidateQueries({ queryKey: ["files", pathname] })
     },
   })
   const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection } = useFileStore()
@@ -106,7 +108,7 @@ export default function FileManager() {
         const { sort } = useFileStore.getState()
         const queryData = queryClient.getQueryData<InfiniteData<FileListPageData>>([
           "files",
-          currentPath,
+          pathname,
           query ?? "",
           sort,
         ])
@@ -151,7 +153,6 @@ export default function FileManager() {
         ) : isRootLevel ? (
           <div className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
             <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
-            <span>Documents</span>
           </div>
         ) : (
           <Breadcrumbs
@@ -162,13 +163,13 @@ export default function FileManager() {
                 if (path[0] === "shared-drives") {
                   navigate("/files/shared-drives/" + pathStr)
                 } else {
-                  navigate("/files/" + pathStr)
+                  navigate("/files/personal/" + pathStr)
                 }
               } else {
                 if (path[0] === "shared-drives") {
                   navigate("/files/shared-drives")
                 } else {
-                  navigate("/files")
+                  navigate("/files/personal")
                 }
               }
               clearSelection()
@@ -343,7 +344,7 @@ export default function FileManager() {
               await apiClient.post("google/files/import", { json: filesToImport })
               await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
               await queryClient.invalidateQueries({
-                queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : currentPath],
+                queryKey: ["files", pathname],
               })
             }}
           />
@@ -435,7 +436,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
           if (path[0] === "shared-drives") {
             navigate("/files/shared-drives")
           } else {
-            navigate("/files?view=documents")
+            navigate("/files/personal")
           }
         }}
         onDragOver={(e) => handleDragOver(e, [path[0]], 0)}

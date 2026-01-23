@@ -1133,12 +1133,30 @@ class KnowledgeBaseService:
         """
         # Determine drive type from path prefix
         is_shared_drive = path and path.startswith("shared-drives")
+        is_root_level = not path  # Root level (empty/None): show all drives user can access
 
         # Base access control
         conditions = []
 
-        if is_shared_drive:
+        if is_root_level:
+            # Root level: include both personal AND shared drives
+            # Personal documents condition
+            personal_condition = (KnowledgeBaseDocumentNew.organization_id.is_(None)) & (
+                KnowledgeBaseDocumentNew.user_id == user_id
+            )
+            conditions.append(personal_condition)
+
+            # Shared drives condition (if user has org)
+            if user_email:
+                user_org = await self.get_or_create_organization(session, user_id, user_email)
+                if user_org:
+                    shared_condition = KnowledgeBaseDocumentNew.organization_id == user_org.id
+                    conditions.append(shared_condition)
+
+        elif is_shared_drive:
             # Shared Drives: shared drives in user's organization (organization_id IS NOT NULL)
+            if not user_email:
+                return [], False
             user_org = await self.get_or_create_organization(session, user_id, user_email)
             if user_org:
                 conditions.append((KnowledgeBaseDocumentNew.organization_id == user_org.id))
@@ -1153,7 +1171,8 @@ class KnowledgeBaseService:
 
         stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
-        if path:
+        # Only apply path filtering if path is provided and not at root level
+        if path and not is_root_level:
             stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{re.escape(str(Path(path)))}/"))
             if depth:
                 depth += path.count("/")

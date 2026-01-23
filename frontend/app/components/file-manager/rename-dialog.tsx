@@ -81,7 +81,7 @@ export default function RenameDialog({
       onPopoverClose()
       toast.success(`${isFolder ? "Folder" : "File"} renamed successfully`)
       // Invalidate queries to refresh the file list
-      await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
+      await queryClient.invalidateQueries({ queryKey: ["files"] })
     },
     onError: (error) => {
       console.error("Error renaming:", error)

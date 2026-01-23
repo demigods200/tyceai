@@ -29,19 +29,9 @@ export function useMoveFiles(options?: { onSuccess?: (destinationFolder: string)
       return { filesToMove, destinationFolder }
     },
     onSuccess: (_, variables) => {
-      // Invalidate source paths for all moved files
-      const sourcePathsSet = new Set<string>()
-      for (const file of variables.filesToMove) {
-        const sourcePathArray = stripTrailingSlash(file.path).split("/").slice(0, -1)
-        sourcePathsSet.add(JSON.stringify(sourcePathArray))
-      }
-      for (const pathJson of sourcePathsSet) {
-        queryClient.invalidateQueries({ queryKey: ["files", JSON.parse(pathJson)] })
-      }
-
-      // Invalidate destination path
-      const destinationPathArray = stripTrailingSlash(variables.destinationFolder).split("/")
-      queryClient.invalidateQueries({ queryKey: ["files", destinationPathArray] })
+      // Invalidate all file list queries since we don't track pathname here
+      // This is broad but ensures UI consistency after moving files
+      queryClient.invalidateQueries({ queryKey: ["files"] })
 
       const itemCount = variables.filesToMove.length
       toast.success(`${itemCount} ${itemCount === 1 ? "item" : "items"} moved successfully`)

@@ -18,7 +18,7 @@ import { toast } from "sonner"
 
 import apiClient from "@/lib/ky"
 
-export function useFileOperations(path: string[], query: string = "") {
+export function useFileOperations(path: string[], pathname: string, query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
 
   const { tabs, setTabs, currentTab, setCurrentTab } = useWorkspaceStore((state) => state)
@@ -34,7 +34,7 @@ export function useFileOperations(path: string[], query: string = "") {
     let fullPath = query ? [rootPath, name].join("/") : [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
     queryClient.invalidateQueries({
-      queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : path],
+      queryKey: ["files"],
     })
   }
 
@@ -202,7 +202,7 @@ export function useFileOperations(path: string[], query: string = "") {
       return
     }
     const failedFolders = folderCreationResponse.failed_paths.map((failedPath) => failedPath.path)
-    await queryClient.invalidateQueries({ queryKey: ["files", path] })
+    await queryClient.invalidateQueries({ queryKey: ["files", pathname] })
 
     const concurrency_limit = pLimit(10)
     await Promise.allSettled(
@@ -224,7 +224,7 @@ export function useFileOperations(path: string[], query: string = "") {
     const hasSuccessfulUploads = filesUploaded > 0 || currentProgress.some((f) => f.progress === 100 && !f.error)
 
     if (hasSuccessfulUploads) {
-      await queryClient.invalidateQueries({ queryKey: ["files", path] })
+      await queryClient.invalidateQueries({ queryKey: ["files", pathname] })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
@@ -233,7 +233,7 @@ export function useFileOperations(path: string[], query: string = "") {
     try {
       // Get infinite query data structure - need sort to match the query key
       const { sort } = useFileStore.getState()
-      const infiniteData = queryClient.getQueryData<InfiniteData<FileListPageData>>(["files", path, query, sort])
+      const infiniteData = queryClient.getQueryData<InfiniteData<FileListPageData>>(["files", pathname, query, sort])
 
       // Flatten all pages to find files to delete
       const allFiles = infiniteData?.pages.flatMap((page) => page.files) ?? []
@@ -261,7 +261,7 @@ export function useFileOperations(path: string[], query: string = "") {
         // Invalidate all file list queries (including all sort variations)
         // This ensures the UI updates immediately after deletion
         await queryClient.invalidateQueries({
-          queryKey: ["files", path, query],
+          queryKey: ["files", pathname],
         })
 
         await queryClient.invalidateQueries({
@@ -304,7 +304,7 @@ export function useFileOperations(path: string[], query: string = "") {
       const response = await apiClient.post(`kb-document/${document_id}/copy`, {
         json: requestBody,
       })
-      await queryClient.invalidateQueries({ queryKey: ["files", path] })
+      await queryClient.invalidateQueries({ queryKey: ["files", pathname] })
 
       toast.success("File copied successfully")
       return response.json()
@@ -322,7 +322,7 @@ export function useFileOperations(path: string[], query: string = "") {
   const handleRetryIngestion = async (documentId: string) => {
     try {
       await retryDocumentIngestion(documentId)
-      await queryClient.invalidateQueries({ queryKey: ["files", path] })
+      await queryClient.invalidateQueries({ queryKey: ["files", pathname] })
     } catch (error) {
       console.error("Retry ingestion failed:", error)
       toast.error("Retry failed", {

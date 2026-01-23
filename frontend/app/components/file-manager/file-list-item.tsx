@@ -114,10 +114,10 @@ function FileListItemComponent({
           clearSelection()
           const pathWithoutTrailing = file.path.endsWith("/") ? file.path.slice(0, -1) : file.path
 
-          // For shared drives, keep the full path; for documents, remove the "documents/" prefix
+          // Map backend path to frontend route
           const navigationPath = pathWithoutTrailing.startsWith("shared-drives")
-            ? pathWithoutTrailing
-            : pathWithoutTrailing.split("/").slice(1).join("/")
+            ? pathWithoutTrailing // shared-drives/folder -> /files/shared-drives/folder
+            : "personal/" + pathWithoutTrailing.split("/").slice(1).join("/") // documents/folder -> /files/personal/folder
 
           navigate("/files/" + navigationPath)
         } else if (file.name.endsWith(".docx")) {

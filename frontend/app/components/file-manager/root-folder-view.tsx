@@ -29,7 +29,7 @@ export default function RootFolderView() {
             "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 mx-6 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
           )}
           onDoubleClick={() => {
-            navigate("/files?view=documents", { replace: true })
+            navigate("/files/personal")
           }}>
           <div className="place-items-center flex align-center gap-6 @container">
             <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
