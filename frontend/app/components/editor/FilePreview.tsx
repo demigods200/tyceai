@@ -1,7 +1,7 @@
 import { usePdfPageFlash } from "@/hooks/use-pdf-page-flash"
 import useRename from "@/hooks/use-rename"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import { PDFViewer, type DocumentManager, type PluginRegistry, type ZoomCapability } from "@embedpdf/react-pdf-viewer"
+import { PDFViewer, type PluginRegistry } from "@embedpdf/react-pdf-viewer"
 import { IconCircleX } from "@tabler/icons-react"
 
 export default function FilePreview() {
@@ -36,10 +36,6 @@ export default function FilePreview() {
             src: url,
             tabBar: "never",
             theme: { preference: "light" },
-            tiling: {
-              tileSize: 512, // Smaller tiles = more frequent re-renders
-              extraRings: 500, // Pre-render more tiles outside viewport
-            },
             disabledCategories: [
               "annotation",
               "redaction",
