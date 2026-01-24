@@ -7,10 +7,6 @@ from app.agent.tools.search import prepare_search_tool, search_tool
 from app.agent.tools.style_document import style_document_tool
 
 
-def is_openai_model(model_name: str) -> bool:
-    return model_name.startswith("gpt-") or model_name.startswith("openai:")
-
-
 async def prepare_document_tools(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
     tool_def.parameters_json_schema["properties"]["document_id"]["enum"] = [ctx.deps.document_id]
     tool_def.parameters_json_schema["properties"]["document_path"]["enum"] = [ctx.deps.document_path]
@@ -23,8 +19,7 @@ def get_search_toolset(model_name: str) -> FunctionToolset[Dependencies]:
             Tool(
                 search_tool,
                 takes_ctx=True,
-                # strict=True is OpenAI-specific (Structured Outputs) are not supported with Claude/Gemini
-                strict=is_openai_model(model_name),
+                strict=True,
                 docstring_format="google",
                 require_parameter_descriptions=True,
                 prepare=prepare_search_tool,
@@ -38,8 +33,7 @@ def get_document_toolset(model_name: str) -> FunctionToolset[Dependencies]:
         tools=[
             Tool(
                 edit_document_tool,
-                # strict=True is OpenAI-specific (Structured Outputs) are not supported with Claude/Gemini
-                strict=is_openai_model(model_name),
+                strict=True,
                 docstring_format="google",
                 prepare=prepare_document_tools,
                 require_parameter_descriptions=True,
@@ -47,7 +41,7 @@ def get_document_toolset(model_name: str) -> FunctionToolset[Dependencies]:
             ),
             # Tool(
             #     style_document_tool,
-            #     strict=is_openai_model(model_name),
+            #     strict=True,
             #     docstring_format="google",
             #     prepare=prepare_document_tools,
             #     require_parameter_descriptions=True,
