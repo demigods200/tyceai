@@ -93,9 +93,15 @@ export const AIChanges = Extension.create({
 
           if (!editor.state.doc.textContent && edit.operation !== "delete") {
             // when editor is empty apply the edit to first paragraph
-            const firstParagraph = editor.state.doc.nodeAt(1)!
-            console.log(`Performing replace on empty document`)
-            const range = { from: 1, to: 1 + firstParagraph.nodeSize }
+            const firstChild = editor.state.doc.firstChild
+            if (!firstChild) {
+              console.log("Performing operation on truly empty document")
+              chain().setMeta("preventSave", true).insertContentAt(0, node).run()
+              return true
+            }
+
+            const range = { from: 0, to: firstChild.nodeSize }
+            console.log(`Performing replace on empty document, range: ${range}`)
             chain().setMeta("preventSave", true).insertContentAt(range, node).run()
             return true
           }
