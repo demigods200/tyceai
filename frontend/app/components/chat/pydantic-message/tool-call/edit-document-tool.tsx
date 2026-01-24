@@ -96,6 +96,7 @@ export default function EditDocumentTool(
   })
 
   const document_id = args?.document_id
+  const document_path = args?.document_path
   const fileName = args?.document_path?.split("/").at(-1) ?? ""
 
   // Normalize to array: support both new single edit object and legacy edits array
@@ -186,7 +187,10 @@ export default function EditDocumentTool(
                   <div className="bg-gray-900 text-gray-100 px-6 py-4 rounded-xl overflow-x-auto">
                     <div className="text-xs font-mono mb-2 text-gray-400">
                       <div className="mb-1">
-                        <span className="font-semibold">Document:</span> {document_id || "New Document"}
+                        <span className="font-semibold">Document ID:</span> {`${document_id}`}
+                      </div>
+                      <div className="mb-1">
+                        <span className="font-semibold">Document Path:</span> {document_path}
                       </div>
                     </div>
                     <div className="space-y-4">
