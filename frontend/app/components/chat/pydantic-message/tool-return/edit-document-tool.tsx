@@ -109,7 +109,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         }
       } else {
         // For new document generation: only open a new tab if no tab is currently open
-        if (!currentTab || mode !== "both") {
+        if (!currentTab || mode !== "both" || currentTab.documentId) {
           openTab({ documentId: undefined, mode: "both" })
           // Allow React to complete render cycle and run effects before polling, but need to refactor for race condition instead of waiting/polling with waitforDocument
           await new Promise((resolve) => setTimeout(resolve, 100))
