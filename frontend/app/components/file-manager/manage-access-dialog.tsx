@@ -24,7 +24,7 @@ interface ManageAccessDialogProps {
 
 // Generate initials from name
 const getInitials = (name: string | null): string => {
-  if (!name) return "?"
+  if (!name) return ""
   return name
     .split(" ")
     .map((part) => part[0])
@@ -93,7 +93,7 @@ export default function ManageAccessDialog({
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900">{user.name || "Unknown"}</p>
+                    <p className="text-sm font-medium text-gray-900">{user.name}</p>
                     <p className="text-sm text-gray-500 truncate">{user.email}</p>
                   </div>
                 </div>
