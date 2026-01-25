@@ -76,11 +76,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const posthog = usePostHog()
-  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
-    currentPath,
-    pathname,
-    query ?? "",
-  )
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {

@@ -14,11 +14,17 @@ import { useQueryClient } from "@tanstack/react-query"
 import type { InfiniteData } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import pLimit from "p-limit"
+import { useLocation, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import apiClient from "@/lib/ky"
 
-export function useFileOperations(path: string[], pathname: string, query: string = "") {
+export function useFileOperations(path: string[]) {
+  const location = useLocation()
+  const pathname = location.pathname
+  const [searchParams] = useSearchParams()
+  const query = searchParams.get("q") ?? ""
+
   const { uploadProgress, setUploadProgress } = useUploadStore()
 
   const { tabs, setTabs, currentTab, setCurrentTab } = useWorkspaceStore((state) => state)
