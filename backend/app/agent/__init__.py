@@ -9,7 +9,6 @@ from app.agent.model import get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.processors.truncate_history import create_truncate_history_processor
 from app.agent.tools import get_document_toolset, get_search_toolset
-from app.agent.tools.edit_document import edit_document_tool
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
@@ -172,18 +171,14 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
 @lru_cache(maxsize=8)
 def get_agent(model_name: str) -> Agent[Dependencies, str]:
-    """Get an agent configured with appropriate toolsets for the given model.
-
-    strict=True is only enabled for OpenAI models as it's an OpenAI-specific feature
-    (Structured Outputs) that causes 400 errors with Claude Sonnet/Opus 4.5.
-    """
+    """Get an agent configured with appropriate toolsets for the given model."""
     model_settings = get_model_settings(model_name)
     truncate_processor = create_truncate_history_processor(model_name)
     return Agent(
         model_name,
         deps_type=Dependencies,
         instructions=[base_instructions],
-        toolsets=[get_search_toolset(model_name), get_document_toolset(model_name)],
+        toolsets=[get_search_toolset(), get_document_toolset()],
         model_settings=model_settings,
         history_processors=[truncate_processor, fix_tool_calls],
     )
