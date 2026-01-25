@@ -69,7 +69,7 @@ export function useFileList({
   const isAtRootLevel = pathParts.length === 1 && pathParts[0] === "files"
 
   const { data, error, isFetching, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ["files", pathname, query, sort],
+    queryKey: ["files", pathname, path.join("/"), query, sort],
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
       try {
         const fullPath = path.join("/")
