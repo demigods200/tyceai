@@ -201,6 +201,11 @@ export default function ComposeMessage(props: Props) {
   // Handle page mode changes
   useEffect(() => {
     if (!editMessage) {
+      // Don't turn off document context if Generate (edit tool) is ON
+      const currentTools = useComposeStore.getState().tools
+      if (currentTools.includes("edit")) {
+        return
+      }
       setAddDocumentContext(pageMode === "both")
     }
   }, [pageMode, editMessage])
@@ -422,6 +427,8 @@ export default function ComposeMessage(props: Props) {
             className="size-6"
             onClick={() => {
               setAddDocumentContext(false)
+              // Disable Generate since it requires document context
+              setTools((prev) => prev.filter((t) => t !== "edit"))
             }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>
