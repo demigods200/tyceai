@@ -13,7 +13,7 @@ async def prepare_document_tools(ctx: RunContext[Dependencies], tool_def: ToolDe
     return tool_def
 
 
-def get_search_toolset(model_name: str) -> FunctionToolset[Dependencies]:
+def get_search_toolset() -> FunctionToolset[Dependencies]:
     return FunctionToolset(
         tools=[
             Tool(
@@ -28,7 +28,7 @@ def get_search_toolset(model_name: str) -> FunctionToolset[Dependencies]:
     )
 
 
-def get_document_toolset(model_name: str) -> FunctionToolset[Dependencies]:
+def get_document_toolset() -> FunctionToolset[Dependencies]:
     return FunctionToolset(
         tools=[
             Tool(
