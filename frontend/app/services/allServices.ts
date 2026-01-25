@@ -301,3 +301,19 @@ export async function retryDocumentIngestion(documentId: string): Promise<void> 
     throw new Error("Failed to retry ingestion")
   }
 }
+
+export async function getOrganizationUsers(): Promise<{
+  users: Array<{
+    id: string
+    name: string | null
+    email: string
+  }>
+}> {
+  const response = await apiClient.get("user/organization/users")
+
+  if (response.status !== 200) {
+    throw new Error("Failed to fetch organization users")
+  }
+
+  return response.json()
+}

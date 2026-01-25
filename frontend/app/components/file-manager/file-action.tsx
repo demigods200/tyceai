@@ -10,12 +10,14 @@ import {
   IconEdit,
   IconLoader2,
   IconTrash,
+  IconUsers,
 } from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
+import ManageAccessDialog from "./manage-access-dialog"
 import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
 
@@ -63,6 +65,12 @@ export function FileActions({ file, path, onDelete }: Props) {
             Move
           </Button>
         </MoveSelector>
+        <ManageAccessDialog onPopoverClose={() => setOpen(false)}>
+          <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
+            <IconUsers />
+            Manage Access
+          </Button>
+        </ManageAccessDialog>
         {!file.isFolder && (
           <CopyDialog
             documentId={file.documentId}
