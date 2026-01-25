@@ -301,7 +301,7 @@ export async function retryDocumentIngestion(documentId: string): Promise<void> 
     throw new Error("Failed to retry ingestion")
   }
 }
-
+// TODO: to be deprecated
 export async function getOrganizationUsers(): Promise<{
   users: Array<{
     id: string
