@@ -427,6 +427,8 @@ export default function ComposeMessage(props: Props) {
             className="size-6"
             onClick={() => {
               setAddDocumentContext(false)
+              // Disable Generate since it requires document context
+              setTools((prev) => prev.filter((t) => t !== "edit"))
             }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>
