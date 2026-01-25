@@ -201,6 +201,11 @@ export default function ComposeMessage(props: Props) {
   // Handle page mode changes
   useEffect(() => {
     if (!editMessage) {
+      // Don't turn off document context if Generate (edit tool) is ON
+      const currentTools = useComposeStore.getState().tools
+      if (currentTools.includes("edit")) {
+        return
+      }
       setAddDocumentContext(pageMode === "both")
     }
   }, [pageMode, editMessage])
