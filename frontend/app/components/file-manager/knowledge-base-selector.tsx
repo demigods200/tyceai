@@ -49,7 +49,7 @@ export default function KnowledgeBaseSelector({
   ...props
 }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
-  const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
+  const [currentPath, setCurrentPath] = useState<string[]>([])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("")
@@ -78,7 +78,7 @@ export default function KnowledgeBaseSelector({
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFiles([])
-      setCurrentPath([S3Folder.DOCUMENTS])
+      setCurrentPath([])
       setSearchQuery("")
       setDebouncedSearchQuery("")
     }
@@ -187,7 +187,7 @@ export default function KnowledgeBaseSelector({
                         e.preventDefault()
                         if (file.isFolder) {
                           setSelectedFiles([])
-                          setCurrentPath(file.path.split("/").slice(0, -1))
+                          setCurrentPath(file.path.split("/"))
                         } else if (!multiple && isAccepted) {
                           if (file.path.endsWith(".docx") && convertDocx) {
                             openDocxFile({ documentId: file.documentId, filePath: file.path })

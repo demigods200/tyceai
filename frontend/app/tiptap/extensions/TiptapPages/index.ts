@@ -245,10 +245,11 @@ function applyPaginationStyles({ view, storage }: { view: EditorView; storage: P
 
   styleElement.textContent = `
     ${uniqueClassSelector} {
-      width: ${cmToPixels(pageWidth)}px;
+      overflow-x: clip;
       margin: 50px auto;
       background-color: #fff;
       border: 1px solid #c8c8c8;
+      width: ${cmToPixels(pageWidth)}px;
       padding: 0px ${cmToPixels(marginRight)}px 0px ${cmToPixels(marginLeft)}px;
     }
 

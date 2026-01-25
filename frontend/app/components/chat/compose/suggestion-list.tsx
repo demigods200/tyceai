@@ -79,7 +79,6 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
   const attachmentItems = getAttachmentItems(queryLower)
   const searchParams = {
     query: query,
-    path: `${S3Folder.DOCUMENTS}/`,
     depth: "0",
     limit: 20,
     sort_by: "most_recent",
