@@ -233,8 +233,8 @@ export default function SearchFolderSelector({ onPick, ...props }: Props) {
                     // On root page, handle virtual drives
                     if (currentPath.length === 0 && !debouncedSearchQuery) {
                       const virtualDrives = [
-                        { name: "Documents", path: "documents", documentId: "drive-documents", isFolder: true },
-                        { name: "Shared", path: "shared-drives", documentId: "drive-shared-drives", isFolder: true },
+                        { name: "Documents", path: "documents/", documentId: "drive-documents", isFolder: true },
+                        { name: "Shared", path: "shared-drives/", documentId: "drive-shared-drives", isFolder: true },
                       ]
                       if (checked) {
                         const newItems = virtualDrives
@@ -438,7 +438,7 @@ function Breadcrumbs({
   setPath: (path: string[]) => void
   maxCrumbs: number
 }) {
-  const driveName = path[0] === "team-drive" ? "Shared" : "Documents"
+  const driveName = path[0] === "shared-drives" ? "Shared" : "Personal"
 
   return (
     <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize">
