@@ -72,7 +72,7 @@ const ExtendedList = Extension.create({
               }
             },
           },
-          // ref is useful to keep track of detached (splitted) lists (and maybe import & export)
+          // ref is useful to keep track of detached (splitted) lists and import & export
           // resetting ref will restart the numbering
           // not used in generate
           ref: {
@@ -149,21 +149,38 @@ const ExtendedList = Extension.create({
           const counter: Record<string, { start: number; type: string }> = {}
           tr.doc.descendants((node, pos) => {
             if (["orderedList", "bulletList"].includes(node.type.name)) {
+              const $node = tr.doc.resolve(pos)
+              const parentList = $node.node(-1)
+              let depth = $node.depth
+
+              let level = 0
+              while (depth > 0) {
+                const n = $node.node(depth)
+                if (n && ["orderedList", "bulletList"].includes(n.type.name)) {
+                  level++
+                }
+                depth--
+              }
               let ref = node.attrs.ref
+              if (parentList && parentList.attrs.ref !== ref) {
+                ref = parentList.attrs.ref
+                tr.setNodeAttribute(pos, "ref", ref)
+              }
+              const key = `${ref}-${level}`
               if (!ref) {
                 ref = customAlphabet(urlAlphabet)(8)
                 tr.setNodeAttribute(pos, "ref", ref)
-                counter[ref] = { type: node.attrs.type, start: node.childCount }
+                counter[key] = { type: node.attrs.type, start: node.childCount }
               } else {
-                counter[ref] ??= { type: node.attrs.type, start: 0 }
+                counter[key] ??= { type: node.attrs.type, start: 0 }
                 const start = node.attrs.start
-                if (!start || start !== counter[ref].start + 1) {
-                  tr.setNodeAttribute(pos, "start", counter[ref].start + 1)
+                if (!start || start !== counter[key].start + 1) {
+                  tr.setNodeAttribute(pos, "start", counter[key].start + 1)
                 }
-                if (counter[ref].type !== node.attrs.type) {
-                  tr.setNodeAttribute(pos, "type", counter[ref].type)
+                if (counter[key].type !== node.attrs.type) {
+                  tr.setNodeAttribute(pos, "type", counter[key].type)
                 }
-                counter[ref].start = counter[ref].start + node.childCount
+                counter[key].start = counter[key].start + node.childCount
               }
             }
           })
