@@ -86,41 +86,34 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
   }
 
   const handleMove = () => {
-    let destinationPath = currentPath.join("/")
-
-    if (selectedFolder) {
-      // If at root level and a folder is selected, it's one of the root drives
-      if (isAtRoot) {
-        destinationPath = selectedFolder === "personal" ? S3Folder.DOCUMENTS : "shared-drives"
-      } else {
-        const selectedFolderData = folders.find((f) => f.documentId === selectedFolder)
-        if (selectedFolderData) {
-          destinationPath = `${destinationPath}/${selectedFolderData.name}`
-        }
-      }
-    }
-
+    const destinationPath = getDestinationPath()
     if (sourceFiles.length > 0) moveDocumentsOrFolders({ filesToMove: sourceFiles, destinationFolder: destinationPath })
     onOpenChange(false)
   }
 
-  // Check if user is trying to move to the same location
-  const isSameLocation = () => {
-    if (!firstFile) return true
-
-    const sourcePath = stripTrailingSlash(firstFile.path).split("/").slice(0, -1).join("/")
-    let destinationPath = currentPath.join("/")
+  const getDestinationPath = () => {
+    let path = currentPath.join("/")
 
     if (selectedFolder) {
       if (isAtRoot) {
-        destinationPath = selectedFolder === "personal" ? S3Folder.DOCUMENTS : "shared-drives"
+        path = selectedFolder === "personal" ? S3Folder.DOCUMENTS : "shared-drives"
       } else {
         const selectedFolderData = folders.find((f) => f.documentId === selectedFolder)
         if (selectedFolderData) {
-          destinationPath = `${destinationPath}/${selectedFolderData.name}`
+          path = `${path}/${selectedFolderData.name}`
         }
       }
     }
+
+    return path
+  }
+
+  const isMoveDisabled = () => {
+    if (!firstFile) return true
+    if (isAtRoot && !selectedFolder) return true
+
+    const sourcePath = stripTrailingSlash(firstFile.path).split("/").slice(0, -1).join("/")
+    const destinationPath = getDestinationPath()
 
     return sourcePath === destinationPath
   }
@@ -295,7 +288,7 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button variant="primary" onClick={handleMove} disabled={isMoving || isSameLocation()}>
+          <Button variant="primary" onClick={handleMove} disabled={isMoving || isMoveDisabled()}>
             Move
           </Button>
         </DialogFooter>
@@ -306,47 +299,46 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
 
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   const isAtRoot = path.length === 0
-
-  if (isAtRoot) {
-    return (
-      <DialogTitle className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
-        <IconHome className="size-5" />
-        <span className="text-lg">Select Destination</span>
-      </DialogTitle>
-    )
-  }
-
   const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "Personal"
+
+  const homeIcon = <IconHome className="size-7 text-[#333333]" />
 
   return (
     <DialogTitle className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
-      <Button
-        size="sm"
-        variant="link"
-        className="font-semibold text-base w-min px-0 flex items-center gap-2"
-        onClick={() => setPath([])}>
-        <IconHome className="size-4" />
-      </Button>
-      <IconChevronsRight className="size-6 stroke-[1.5]" />
-      <Button
-        size="sm"
-        variant="link"
-        className="font-semibold text-base w-min px-0"
-        onClick={() => setPath([path[0]])}>
-        {rootLabel}
-      </Button>
-      {path.slice(1).map((part, idx) => (
-        <Fragment key={part}>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
+      {isAtRoot ? (
+        homeIcon
+      ) : (
+        <button
+          type="button"
+          className="cursor-pointer hover:text-primary transition-colors"
+          onClick={() => setPath([])}>
+          {homeIcon}
+        </button>
+      )}
+      {!isAtRoot && (
+        <>
+          <IconChevronsRight className="size-5 stroke-[1.5] text-[#828282]" />
           <Button
-            variant="link"
             size="sm"
+            variant="link"
             className="font-semibold text-base w-min px-0"
-            onClick={() => setPath(path.slice(0, idx + 2))}>
-            {part}
+            onClick={() => setPath([path[0]])}>
+            {rootLabel}
           </Button>
-        </Fragment>
-      ))}
+          {path.slice(1).map((part, idx) => (
+            <Fragment key={part}>
+              <IconChevronsRight className="size-5 stroke-[1.5] text-[#828282]" />
+              <Button
+                variant="link"
+                size="sm"
+                className="font-semibold text-base w-min px-0"
+                onClick={() => setPath(path.slice(0, idx + 2))}>
+                {part}
+              </Button>
+            </Fragment>
+          ))}
+        </>
+      )}
     </DialogTitle>
   )
 }
