@@ -55,7 +55,7 @@ const tiptapExtensions = [
       header: undefined,
       footer: undefined,
       pageGap: 10,
-      pageBreakBackground: "#f7f7f7",
+      pageBreakBackground: "#F6F7F8",
     },
   }),
   StarterKit.configure({
