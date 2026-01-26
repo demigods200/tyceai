@@ -85,7 +85,7 @@ test.describe("AI Chat - Generate", () => {
       const rfpDocument = "Data_Migration_RFP_Questionnaire.docx"
       const testFilePath = path.join(__dirname, `../../data/test-files/${rfpDocument}`)
 
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
       await documentsPage.uploadFile(testFilePath)
       await documentsPage.closeUploadNotification()
 
@@ -157,7 +157,7 @@ test.describe("AI Chat - Generate", () => {
       const rfpDocument = "GHG_Assessment_RFP Questionnaire.docx"
       const testFilePath = path.join(__dirname, `../../data/test-files/${rfpDocument}`)
 
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
       await documentsPage.uploadFile(testFilePath)
       await documentsPage.closeUploadNotification()
 
@@ -227,7 +227,7 @@ test.describe("AI Chat - Generate", () => {
       const rfpDocument = "Climate_Adaptation__RFP Questionnaire.docx"
       const testFilePath = path.join(__dirname, `../../data/test-files/${rfpDocument}`)
 
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
       await documentsPage.uploadFile(testFilePath)
       await documentsPage.closeUploadNotification()
 

@@ -43,8 +43,8 @@ export class DocumentsPage {
     this.ingestionRetryButton = this.page.getByTestId("retry-ingestion")
   }
 
-  async navigate() {
-    await this.page.goto("/files?view=documents")
+  async navigatePersonalDocuments() {
+    await this.page.goto("files/personal")
   }
 
   async uploadFile(filePath: string) {
