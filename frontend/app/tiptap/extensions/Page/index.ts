@@ -4,6 +4,11 @@ import { ReactNodeViewRenderer } from "@tiptap/react"
 import { cmToPixels } from "@/lib/docx/utils"
 import Component from "./Component"
 
+// Default page dimensions in centimeters (A4 portrait)
+export const DEFAULT_PAGE_WIDTH = 21
+export const DEFAULT_PAGE_HEIGHT = 29.7
+export const DEFAULT_MARGIN = 2.54
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     page: {
@@ -43,7 +48,7 @@ const Page = Node.create({
     // these units are in centimeters
     return {
       pageHeight: {
-        default: 29.7,
+        default: DEFAULT_PAGE_HEIGHT,
         parseHTML: (element) => element.dataset.pageHeight && parseFloat(element.dataset.pageHeight),
         renderHTML: ({ pageHeight }) => {
           return {
@@ -52,7 +57,7 @@ const Page = Node.create({
         },
       },
       pageWidth: {
-        default: 21,
+        default: DEFAULT_PAGE_WIDTH,
         parseHTML: (element) => element.dataset.pageWidth && parseFloat(element.dataset.pageWidth),
         renderHTML: ({ pageWidth }) => {
           return {
@@ -61,7 +66,7 @@ const Page = Node.create({
         },
       },
       marginTop: {
-        default: 2.54,
+        default: DEFAULT_MARGIN,
         parseHTML: (element) => element.dataset.marginTop && parseFloat(element.dataset.marginTop),
         renderHTML: (attributes) => {
           return {
@@ -70,7 +75,7 @@ const Page = Node.create({
         },
       },
       marginBottom: {
-        default: 2.54,
+        default: DEFAULT_MARGIN,
         parseHTML: (element) => element.dataset.marginBottom && parseFloat(element.dataset.marginBottom),
         renderHTML: (attributes) => {
           return {
@@ -79,7 +84,7 @@ const Page = Node.create({
         },
       },
       marginLeft: {
-        default: 2.54,
+        default: DEFAULT_MARGIN,
         parseHTML: (element) => element.dataset.marginLeft && parseFloat(element.dataset.marginLeft),
         renderHTML: (attributes) => {
           return {
@@ -88,7 +93,7 @@ const Page = Node.create({
         },
       },
       marginRight: {
-        default: 2.54,
+        default: DEFAULT_MARGIN,
         parseHTML: (element) => element.dataset.marginRight && parseFloat(element.dataset.marginRight),
         renderHTML: (attributes) => {
           return {
