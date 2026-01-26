@@ -249,28 +249,30 @@ test.describe("Document Management - Upload - Async tests", () => {
 
       // Download the file as .docx
       const download = await editorPage.exportFileFromMenu()
+      const savedFileName = "downloaded_file.docx"
+      const savedFilePath = path.join(__dirname, "../../data/test-files", savedFileName)
+      await download.saveAs(savedFilePath)
 
       // Verify the file is exported successfully
       await editorPage.verifyExportingIsFinished()
 
-      // Get the path and filename of the downloaded file
-      const downloadPath = await download.path()
-      const downloadedFileName = download.suggestedFilename()
-      console.log("downloadedFileName: ", downloadedFileName)
-      uploadedDocuments.push(documentsPage.validateDocumentFileName(downloadedFileName))
+      // Add the saved file to cleanup list
+      uploadedDocuments.push(documentsPage.validateDocumentFileName(savedFileName))
 
       // Navigate to Documents page
       await documentsPage.navigatePersonalDocuments()
 
-      // Upload the downloaded file
-      await documentsPage.uploadFile(downloadPath!)
+      // Upload the downloaded file using the saved path
+      await documentsPage.uploadFile(savedFilePath)
 
       // Verify that file is uploaded successfully
       await documentsPage.verifyUploadProgressCompleted(1)
-      await documentsPage.verifyIngestionProgressCompletedForDocument(downloadedFileName)
+      await documentsPage.verifyIngestionProgressCompletedForDocument(
+        documentsPage.validateDocumentFileName(savedFileName),
+      )
 
       // Verify the file is uploaded successfully
-      await documentsPage.verifyDocumentsExists([downloadedFileName])
+      await documentsPage.verifyDocumentsExists([savedFileName])
     },
   )
 })
