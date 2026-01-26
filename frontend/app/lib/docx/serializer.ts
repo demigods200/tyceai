@@ -183,6 +183,7 @@ export default async function exportToDocx(content: Node) {
     },
   })
   const numbering = createNumbering(content)
+  // @ts-expect-error set numbering config
   state.numbering = numbering.config
   await state.renderContent(content)
   const doc = new Document({
