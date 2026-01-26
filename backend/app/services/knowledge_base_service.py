@@ -1379,7 +1379,12 @@ class KnowledgeBaseService:
         user_email: str | None = None,
     ):
         """
-        Only updates the virtual_path in the database - S3 key stays the same since it's based on document ID.
+        Updates the virtual_path, organization_id, and user_id in the database when moving documents/folders.
+        S3 key stays the same since it's based on document ID.
+
+        Handles cross-drive moves (Personal <-> Shared Drives):
+        - Personal → Shared: Sets organization_id, keeps original user_id as owner for audit trail
+        - Shared → Personal: Removes organization_id, transfers ownership to current user (sets user_id)
         """
         # 1. First, get the document to check if it exists and get current info
         access_condition = await self._build_access_condition(session, user_id, user_email)
@@ -1400,6 +1405,40 @@ class KnowledgeBaseService:
             if not new_filename or not Path(new_filename).stem:
                 raise HTTPException(status_code=400, detail="New path must include a filename.")
 
+        # 3. Determine if moving between drives and calculate new organization_id and user_id
+        old_path = document.virtual_path
+        is_old_shared = old_path.startswith("shared-drives/")
+        is_new_shared = new_virtual_path.startswith("shared-drives/")
+
+        new_organization_id = document.organization_id  # Default: keep existing org_id
+        new_user_id = document.user_id  # Default: keep existing user_id
+
+        # Cross-drive move detected
+        if is_old_shared != is_new_shared:
+            if is_new_shared:
+                # Moving from Personal to Shared: set organization_id
+                # Keep user_id as original owner for audit trail
+                if not user_email:
+                    raise HTTPException(
+                        status_code=400, detail="User email is required to move documents to shared drives."
+                    )
+                org = await self.get_or_create_organization(session, user_id, user_email)
+                if not org:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Cannot move to shared drives. Your email domain does not support shared drives (public email domains like gmail.com are not allowed).",
+                    )
+                new_organization_id = org.id
+                logger.info(f"Moving document {document_id} from Personal to Shared (org_id: {org.id})")
+            else:
+                # Moving from Shared to Personal: remove organization_id and transfer ownership to current user
+                # This is important because personal files are accessed by user_id
+                new_organization_id = None
+                new_user_id = user_id
+                logger.info(
+                    f"Moving document {document_id} from Shared to Personal (removing org_id, new owner: {user_id})"
+                )
+
         try:
             if document.is_folder:
                 # For folders, we need to update the folder itself AND all documents inside it
@@ -1413,7 +1452,12 @@ class KnowledgeBaseService:
                 stmt_update_folder = (
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(virtual_path=new_virtual_path, updated_at=datetime.now())
+                    .values(
+                        virtual_path=new_virtual_path,
+                        organization_id=new_organization_id,
+                        user_id=new_user_id,
+                        updated_at=datetime.now(),
+                    )
                 )
                 folder_result = await session.execute(stmt_update_folder)
 
@@ -1433,6 +1477,8 @@ class KnowledgeBaseService:
                             new_virtual_path,
                             func.substring(KnowledgeBaseDocumentNew.virtual_path, len(old_folder_path) + 1),
                         ),
+                        organization_id=new_organization_id,
+                        user_id=new_user_id,
                         updated_at=datetime.now(),
                     )
                 )
@@ -1440,14 +1486,19 @@ class KnowledgeBaseService:
 
                 logger.info(
                     f"Successfully renamed folder {document_id} from '{old_folder_path}' to '{new_virtual_path}' "
-                    f"and updated {children_result.rowcount} child documents"
+                    f"(org_id: {new_organization_id}, user_id: {new_user_id}) and updated {children_result.rowcount} child documents"
                 )
             else:
                 # For files, just update the single record
                 stmt_update = (
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(virtual_path=new_virtual_path, updated_at=datetime.now())
+                    .values(
+                        virtual_path=new_virtual_path,
+                        organization_id=new_organization_id,
+                        user_id=new_user_id,
+                        updated_at=datetime.now(),
+                    )
                 )
                 update_result = await session.execute(stmt_update)
 
@@ -1455,7 +1506,8 @@ class KnowledgeBaseService:
                     raise HTTPException(status_code=404, detail="Failed to update document in database.")
 
                 logger.info(
-                    f"Successfully renamed document {document_id} from '{document.virtual_path}' to '{new_virtual_path}'"
+                    f"Successfully renamed document {document_id} from '{document.virtual_path}' to '{new_virtual_path}' "
+                    f"(org_id: {new_organization_id}, user_id: {new_user_id})"
                 )
 
         except HTTPException:
