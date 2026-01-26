@@ -8,11 +8,11 @@
 #tiptap-editor,
 .editor-ui {
   .ProseMirror {
-    background-color: white;
     font-family: "Arial";
     /* default tab size of word */
     tab-size: 0.5in;
     pointer-events: auto;
+    scroll-behavior: smooth;
 
     user-select: text;
     -webkit-user-select: text;
@@ -24,10 +24,19 @@
 
     ins,
     [data-node-insertion] {
-      display: grid;
+      display: inline;
       color: var(--insert-fg-color);
       background-color: var(--insert-bg-color);
       text-decoration: none;
+
+      & *:not(table, .hover-actions) {
+        display: revert;
+      }
+
+      & *:not(.hover-actions, .hover-actions > *) {
+        color: var(--insert-fg-color) !important;
+        background-color: var(--insert-bg-color);
+      }
 
       span.ProseMirror-widget {
         display: none;
@@ -40,10 +49,19 @@
 
     del,
     [data-node-deletion] {
-      display: grid;
+      display: inline;
       color: var(--delete-fg-color);
       background-color: var(--delete-bg-color);
       text-decoration: none;
+
+      & *:not(.hover-actions) {
+        color: var(--delete-fg-color) !important;
+        background-color: var(--delete-bg-color);
+      }
+
+      & *:not(table, .hover-actions) {
+        display: revert;
+      }
     }
 
     tbody > :is(ins, del) {
@@ -228,6 +246,13 @@
       line-height: revert !important;
     }
 
+    li > ins > p {
+      text-indent: 0 !important;
+      padding-inline-start: 0 !important;
+      margin-left: 0 !important;
+      line-height: revert !important;
+    }
+
     li > p:first-child:not(:only-of-type) {
       margin-bottom: 1lh !important;
     }
@@ -243,6 +268,26 @@
 
     li p:has(.ProseMirror-trailingBreak):has(~ .node-AIEdit) {
       display: none;
+    }
+
+    li[style*="--color"]::marker {
+      color: var(--color);
+    }
+
+    li[style*="--font-size"]::marker {
+      font-size: var(--font-size);
+    }
+
+    li[style*="--font-family"]::marker {
+      font-family: var(--font-family);
+    }
+
+    li[style*="--font-weight"]::marker {
+      font-weight: var(--font-weight);
+    }
+
+    li[style*="--font-style"]::marker {
+      font-style: var(--font-style);
     }
 
     /* Node highlighting for node_ids from search citations */

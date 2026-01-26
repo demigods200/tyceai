@@ -112,7 +112,14 @@ function FileListItemComponent({
         }
         if (file.isFolder) {
           clearSelection()
-          navigate("/files/" + file.path.split("/").slice(1, -1).join("/"))
+          const pathWithoutTrailing = file.path.endsWith("/") ? file.path.slice(0, -1) : file.path
+
+          // Map backend path to frontend route
+          const navigationPath = pathWithoutTrailing.startsWith("shared-drives")
+            ? pathWithoutTrailing // shared-drives/folder -> /files/shared-drives/folder
+            : "personal/" + pathWithoutTrailing.split("/").slice(1).join("/") // documents/folder -> /files/personal/folder
+
+          navigate("/files/" + navigationPath)
         } else if (file.name.endsWith(".docx")) {
           openDocxFile({ documentId: file.documentId, filePath: file.path })
         } else {

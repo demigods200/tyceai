@@ -44,7 +44,7 @@ export default function FindReplace() {
 
   return (
     <TooltipProvider>
-      <div className="absolute top-0 right-0 m-4 bg-white p-2 border rounded-md animate-in fade-in slide-in-from-top-20 space-y-2">
+      <div className="absolute top-0 right-0 m-4 bg-white p-2 border rounded-md animate-in fade-in slide-in-from-top-20 space-y-2 z-2">
         <div className="flex gap-2 items-center">
           <div className="relative border border-neutral-200 rounded-md flex items-center pr-3 w-72">
             <Input

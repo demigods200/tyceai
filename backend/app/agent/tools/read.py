@@ -1,4 +1,3 @@
-import asyncio
 import uuid
 from io import BytesIO
 from pathlib import Path
@@ -8,9 +7,9 @@ from pydantic_ai import AgentRunError, BinaryContent, ModelRetry, RunContext
 from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
-from app.db.session import get_db_session
-from app.services.ingestion_service import IngestionService
-from app.utils.constants import AVG_CHARS_PER_PAGE, INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT, MAX_PDF_ATTACHMENT_PAGES
+from app.services.file_extraction_service import FileExtraction
+from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.constants import AVG_CHARS_PER_PAGE, MAX_PDF_ATTACHMENT_PAGES
 from app.utils.documents import extract_images_from_pdf_bytes
 
 
@@ -43,11 +42,10 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
         document_id = uuid.UUID(document_id)
     except ValueError:
         raise ModelRetry("Document ID is not valid. Use a valid Document ID.")
-    semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
-    ingestion_service = IngestionService(semaphore)
+    kb_service = KnowledgeBaseService()
     try:
-        document_path, document_bytes = await ingestion_service.get_document_content(
-            user_id=uuid.UUID(user_id), document_id=document_id
+        document_path, document_bytes = await kb_service.get_document_content(
+            user_id=uuid.UUID(user_id), document_id=str(document_id)
         )
     except HTTPException as e:
         if e.status_code == 404:
@@ -64,7 +62,8 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
         ]
     else:
         upload_file = UploadFile(file=BytesIO(document_bytes), filename=Path(document_path).name)
-        html_content = await ingestion_service.file_extraction.extract_html(upload_file)
+        file_extraction = FileExtraction()
+        html_content = await file_extraction.extract_html(upload_file)
 
         # Trim to avoid polluting context
         trim_length = MAX_PDF_ATTACHMENT_PAGES * AVG_CHARS_PER_PAGE

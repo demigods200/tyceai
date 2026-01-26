@@ -706,6 +706,38 @@ class KnowledgeBaseService:
         query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
         return await session.scalar(query)
 
+    async def get_document_content(
+        self, user_id: UUID, document_id: str, user_email: str | None = None
+    ) -> tuple[str, bytes | None]:
+        """Get document name and content bytes by document ID with user access validation."""
+        async with AsyncSessionLocal() as session:
+            access_condition = await self._build_access_condition(session, user_id, user_email)
+            query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.id == document_id,
+                KnowledgeBaseDocumentNew.is_folder == False,
+                access_condition,
+            )
+            document = await session.scalar(query)
+
+        if not document:
+            raise HTTPException(
+                status_code=404,
+                detail="Document not found or you don't have access to it",
+            )
+
+        document_path = document.virtual_path
+        document_bytes = None
+        if document.s3_key:
+            try:
+                s3_object = bucket.Object(document.s3_key)
+                file_response = s3_object.get()
+                document_bytes = file_response["Body"].read()
+            except Exception as e:
+                logger.error(f"Error fetching document content for {document_id}: {e}")
+                raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
+
+        return document_path, document_bytes
+
     async def update_last_opened(
         self, user_id: UUID, session: AsyncSession, document_id: str, user_email: str | None = None
     ):
@@ -1101,12 +1133,30 @@ class KnowledgeBaseService:
         """
         # Determine drive type from path prefix
         is_shared_drive = path and path.startswith("shared-drives")
+        is_root_level = not path  # Root level (empty/None): show all drives user can access
 
         # Base access control
         conditions = []
 
-        if is_shared_drive:
+        if is_root_level:
+            # Root level: include both personal AND shared drives
+            # Personal documents condition
+            personal_condition = (KnowledgeBaseDocumentNew.organization_id.is_(None)) & (
+                KnowledgeBaseDocumentNew.user_id == user_id
+            )
+            conditions.append(personal_condition)
+
+            # Shared drives condition (if user has org)
+            if user_email:
+                user_org = await self.get_or_create_organization(session, user_id, user_email)
+                if user_org:
+                    shared_condition = KnowledgeBaseDocumentNew.organization_id == user_org.id
+                    conditions.append(shared_condition)
+
+        elif is_shared_drive:
             # Shared Drives: shared drives in user's organization (organization_id IS NOT NULL)
+            if not user_email:
+                return [], False
             user_org = await self.get_or_create_organization(session, user_id, user_email)
             if user_org:
                 conditions.append((KnowledgeBaseDocumentNew.organization_id == user_org.id))
@@ -1121,7 +1171,8 @@ class KnowledgeBaseService:
 
         stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
-        if path:
+        # Only apply path filtering if path is provided and not at root level
+        if path and not is_root_level:
             stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{re.escape(str(Path(path)))}/"))
             if depth:
                 depth += path.count("/")

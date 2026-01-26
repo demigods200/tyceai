@@ -41,18 +41,22 @@ function FileList() {
   // Memoize path to prevent unnecessary re-renders and effect triggers
   const path = useMemo(() => {
     const pathParts = decodeURI(pathname).split("/").filter(Boolean)
-    // Check if this is a shared-drives path
+    // Check if this is a shared-drives or personal path
     const isSharedDrive = pathParts[0] === "files" && pathParts[1] === "shared-drives"
+    const isPersonalDrive = pathParts[0] === "files" && pathParts[1] === "personal"
 
     if (isSharedDrive) {
       // For shared-drives: ["files", "shared-drives", "folder1", ...] -> ["shared-drives", "folder1", ...]
       return pathParts.slice(1)
-    } else {
-      // For documents: ["files", "folder1", ...] -> ["documents", "folder1", ...]
-      const decoded = pathParts.slice(1) // Remove "files"
+    } else if (isPersonalDrive) {
+      // For personal: ["files", "personal", "folder1", ...] -> ["documents", "folder1", ...]
+      const decoded = pathParts.slice(2) // Remove "files" and "personal"
       decoded.unshift(S3Folder.DOCUMENTS) // Prepend "documents"
       return decoded
     }
+
+    // If neither personal nor shared-drives, return empty array (shouldn't happen with new routes)
+    return []
   }, [pathname])
 
   // Use a single selector with shallow comparison to prevent unnecessary re-renders

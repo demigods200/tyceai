@@ -48,14 +48,14 @@ export default function FileManager() {
   const [searchParams, setSearchParams] = useSearchParams()
   sessionStorage.setItem("latestDocumentsPath", pathname)
 
-  // Check if we're at the root level (just /files) and no view is selected
-  const viewParam = searchParams.get("view")
-  const isRootLevel = pathParts.length === 1 && pathParts[0] === "files" && !viewParam
+  // Check if we're at the root level (just /files)
+  const isRootLevel = pathParts.length === 1 && pathParts[0] === "files"
 
   // Determine drive type from path
+  const isPersonalDrive = pathParts[0] === "files" && pathParts[1] === "personal"
   const isSharedDrive = pathParts[0] === "files" && pathParts[1] === "shared-drives"
 
-  // Build currentPath: remove "files" and optionally "shared-drives", then prepend root
+  // Build currentPath: remove "files" and map route to backend path
   const currentPath: string[] = []
   if (isSharedDrive) {
     // For shared-drives: ["files", "shared-drives", "folder1", ...] -> ["shared-drives", "folder1", ...]
@@ -63,29 +63,27 @@ export default function FileManager() {
     if (pathParts.length > 2) {
       currentPath.push(...pathParts.slice(2))
     }
-  } else {
-    // For documents: ["files", "folder1", ...] -> ["documents", "folder1", ...]
+  } else if (isPersonalDrive) {
+    // For personal: ["files", "personal", "folder1", ...] -> ["documents", "folder1", ...]
     currentPath.push(S3Folder.DOCUMENTS)
-    if (pathParts.length > 1) {
-      currentPath.push(...pathParts.slice(1))
+    if (pathParts.length > 2) {
+      currentPath.push(...pathParts.slice(2))
     }
   }
+
   const query = searchParams.get("q")
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const posthog = usePostHog()
-  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
-    currentPath,
-    query ?? "",
-  )
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
       const content = JSON.stringify(gettingStarted)
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
       const documentMeta = await uploadDocument(file, query ? "" : currentPath.join("/"))
-      await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
+      await queryClient.invalidateQueries({ queryKey: ["files", pathname] })
     },
   })
   const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection } = useFileStore()
@@ -106,7 +104,7 @@ export default function FileManager() {
         const { sort } = useFileStore.getState()
         const queryData = queryClient.getQueryData<InfiniteData<FileListPageData>>([
           "files",
-          currentPath,
+          pathname,
           query ?? "",
           sort,
         ])
@@ -149,7 +147,9 @@ export default function FileManager() {
             Search Results
           </div>
         ) : isRootLevel ? (
-          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">Files</div>
+          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
+            <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+          </div>
         ) : (
           <Breadcrumbs
             path={currentPath}
@@ -159,13 +159,13 @@ export default function FileManager() {
                 if (path[0] === "shared-drives") {
                   navigate("/files/shared-drives/" + pathStr)
                 } else {
-                  navigate("/files/" + pathStr)
+                  navigate("/files/personal/" + pathStr)
                 }
               } else {
                 if (path[0] === "shared-drives") {
                   navigate("/files/shared-drives")
                 } else {
-                  navigate("/files")
+                  navigate("/files/personal")
                 }
               }
               clearSelection()
@@ -221,105 +221,111 @@ export default function FileManager() {
               </Button>
             </Form>
           </div>
-          <Popover open={isUploadOpen} onOpenChange={setIsUploadOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">
-                Upload
-                <IconCaretDownFilled />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="max-h-min w-60 p-1 rounded-xl" align="end">
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
-                <input
-                  type="file"
-                  data-testid="upload-folder"
-                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
-                  title=""
-                  // @ts-expect-error input element doesn't have types for this
-                  webkitdirectory=""
-                  onChange={(e) => {
-                    const files = e.target.files ?? []
-                    handleFileUpload(files, query ? [] : currentPath)
-                    setIsUploadOpen(false)
+          {!isRootLevel ? (
+            <>
+              <Popover open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">
+                    Upload
+                    <IconCaretDownFilled />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="max-h-min w-60 p-1 rounded-xl" align="end">
+                  <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
+                    <input
+                      type="file"
+                      data-testid="upload-folder"
+                      className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                      title=""
+                      // @ts-expect-error input element doesn't have types for this
+                      webkitdirectory=""
+                      onChange={(e) => {
+                        const files = e.target.files ?? []
+                        handleFileUpload(files, query ? [] : currentPath)
+                        setIsUploadOpen(false)
 
-                    posthog?.capture("folder_upload", {
-                      files_count: files.length,
-                      current_path: currentPath.join("/"),
-                      is_search: !!query,
-                    })
-                  }}
-                />
-                <IconFolder />
-                Upload Folder
-              </Button>
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
-                <input
-                  type="file"
-                  data-testid="upload-file"
-                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
-                  title=""
-                  onChange={(e) => {
-                    const files = e.target.files ?? []
-                    handleFileUpload(files, query ? [] : currentPath)
-                    setIsUploadOpen(false)
+                        posthog?.capture("folder_upload", {
+                          files_count: files.length,
+                          current_path: currentPath.join("/"),
+                          is_search: !!query,
+                        })
+                      }}
+                    />
+                    <IconFolder />
+                    Upload Folder
+                  </Button>
+                  <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
+                    <input
+                      type="file"
+                      data-testid="upload-file"
+                      className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                      title=""
+                      onChange={(e) => {
+                        const files = e.target.files ?? []
+                        handleFileUpload(files, query ? [] : currentPath)
+                        setIsUploadOpen(false)
 
-                    posthog?.capture("file_upload", {
-                      files_count: files.length,
-                      current_path: currentPath.join("/"),
-                      is_search: !!query,
-                    })
-                  }}
-                  multiple
-                  accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                />
-                <IconFile />
-                Upload Files
-              </Button>
-              <Button
-                variant="ghost"
-                data-testid="upload-from-google-drive"
-                className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
-                onClick={async () => {
-                  setIsUploadOpen(false)
-                  if (token) {
-                    setShowGoogleDrive(true)
-                  } else {
-                    const supabase = createClient()
-                    const session = await supabase.auth.getSession()
-                    const domain = new URL(import.meta.env.VITE_API_URL).hostname.split(".").slice(-2).join(".")
-                    document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${domain}; Secure`
-                    window.location.assign(`${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`)
-                  }
-                }}>
-                <IconBrandGoogleDrive />
-                {token ? "From Google Drive" : "Connect to Google Drive"}
-              </Button>
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start" disabled>
-                <IconCloud />
-                Connect to external source
-              </Button>
-            </PopoverContent>
-          </Popover>
+                        posthog?.capture("file_upload", {
+                          files_count: files.length,
+                          current_path: currentPath.join("/"),
+                          is_search: !!query,
+                        })
+                      }}
+                      multiple
+                      accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
+                    />
+                    <IconFile />
+                    Upload Files
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    data-testid="upload-from-google-drive"
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
+                    onClick={async () => {
+                      setIsUploadOpen(false)
+                      if (token) {
+                        setShowGoogleDrive(true)
+                      } else {
+                        const supabase = createClient()
+                        const session = await supabase.auth.getSession()
+                        const domain = new URL(import.meta.env.VITE_API_URL).hostname.split(".").slice(-2).join(".")
+                        document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${domain}; Secure`
+                        window.location.assign(
+                          `${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`,
+                        )
+                      }
+                    }}>
+                    <IconBrandGoogleDrive />
+                    {token ? "From Google Drive" : "Connect to Google Drive"}
+                  </Button>
+                  <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start" disabled>
+                    <IconCloud />
+                    Connect to external source
+                  </Button>
+                </PopoverContent>
+              </Popover>
 
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button data-testid="new-file-button" variant="primary" className="px-3 py-2">
-                <IconPlus />
-                New
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="max-h-min p-1 w-60 rounded-xl" align="end">
-              <NewFolderDialog createFolder={createFolder} />
-              <Button
-                variant="ghost"
-                className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
-                disabled={isPending}
-                onClick={() => mutate()}>
-                {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
-                New Document
-              </Button>
-            </PopoverContent>
-          </Popover>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button data-testid="new-file-button" variant="primary" className="px-3 py-2">
+                    <IconPlus />
+                    New
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="max-h-min p-1 w-60 rounded-xl" align="end">
+                  <NewFolderDialog createFolder={createFolder} />
+                  <Button
+                    variant="ghost"
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
+                    disabled={isPending}
+                    onClick={() => mutate()}>
+                    {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
+                    New Document
+                  </Button>
+                </PopoverContent>
+              </Popover>
+            </>
+          ) : null}
         </div>
         {!isServer && (
           <GoogleDrivePicker
@@ -340,14 +346,14 @@ export default function FileManager() {
               await apiClient.post("google/files/import", { json: filesToImport })
               await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
               await queryClient.invalidateQueries({
-                queryKey: ["files", query ? (isSharedDrive ? ["shared-drives"] : ["documents"]) : currentPath],
+                queryKey: ["files", pathname],
               })
             }}
           />
         )}
       </header>
 
-      {isRootLevel && !query ? <RootFolderView navigate={navigate} /> : <FileList />}
+      {isRootLevel && !query ? <RootFolderView /> : <FileList />}
 
       <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
         <ImportProgress />
@@ -365,6 +371,7 @@ type BreadcrumbsProps = {
 }
 
 function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) {
+  const navigate = useNavigate()
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const isDragging = draggedFiles && draggedFiles.length > 0
 
@@ -410,7 +417,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
     onDrop?.(targetPathArray.join("/"))
   }
 
-  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "My Documents"
+  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "Personal"
 
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
@@ -418,14 +425,27 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
         data-testid="home-button-in-breadcrumbs"
         variant="ghost"
         size="icon"
-        className={cn("size-9 cursor-pointer", dragOverIndex === 0 && "bg-primary/20")}
-        onClick={() => setPath([path.at(0)!])}
+        className={cn("size-9 cursor-pointer")}
+        onClick={() => navigate("/files")}>
+        <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+      </Button>
+      <IconChevronsRight className="size-6 stroke-[1.5]" />
+      <Button
+        variant="link"
+        size="sm"
+        className={cn("font-semibold text-base w-min px-1 rounded", dragOverIndex === 0 && "bg-primary/20")}
+        onClick={() => {
+          if (path[0] === "shared-drives") {
+            navigate("/files/shared-drives")
+          } else {
+            navigate("/files/personal")
+          }
+        }}
         onDragOver={(e) => handleDragOver(e, [path[0]], 0)}
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDrop(e, [path[0]])}>
-        <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+        {rootLabel}
       </Button>
-      {path.length === 1 && <span className="ml-2">{rootLabel}</span>}
       {path.length > 5 && (
         <>
           <IconChevronsRight className="size-6 stroke-[1.5]" />

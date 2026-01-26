@@ -3,20 +3,21 @@ import { useNavigate } from "react-router"
 
 import { cn } from "@/lib/utils"
 
-type RootFolderViewProps = {
-  navigate: ReturnType<typeof useNavigate>
-}
-
-export default function RootFolderView({ navigate }: RootFolderViewProps) {
+export default function RootFolderView() {
+  const navigate = useNavigate()
   return (
     <main>
       <div
         role="list"
         className="flex flex-col relative rounded-2xl bg-white py-2 border border-zinc-200 gap-3 focus-visible:outline-none">
         {/* Table Header */}
-        <div className="grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
-          <div className="text-[#4f4f4f] font-medium">Name</div>
-          <div className="text-[#4f4f4f] font-medium">Last updated</div>
+        <div className="grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center p-3 border-b border-neutral-200 mx-6">
+          <div className="text-[#4f4f4f] text-sm font-medium flex items-center gap-2 underline-offset-4 whitespace-nowrap">
+            Name
+          </div>
+          <div className="text-[#4f4f4f] text-sm font-medium flex items-center gap-2 underline-offset-4 whitespace-nowrap">
+            Last updated
+          </div>
           <div className="text-[#4f4f4f] text-sm font-medium">File size</div>
           <div className="w-10"></div>
         </div>
@@ -25,10 +26,10 @@ export default function RootFolderView({ navigate }: RootFolderViewProps) {
         <div
           role="listitem"
           className={cn(
-            "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
+            "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 mx-6 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
           )}
           onDoubleClick={() => {
-            navigate("/files?view=documents", { replace: true })
+            navigate("/files/personal")
           }}>
           <div className="place-items-center flex align-center gap-6 @container">
             <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
@@ -49,7 +50,7 @@ export default function RootFolderView({ navigate }: RootFolderViewProps) {
         <div
           role="listitem"
           className={cn(
-            "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
+            "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 mx-6 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
           )}
           onDoubleClick={() => {
             navigate("/files/shared-drives")
