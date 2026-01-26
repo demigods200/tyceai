@@ -221,14 +221,14 @@ test.describe("Document Management - Upload - Async tests", () => {
 
   test(
     "Upload file with reduced file size",
-    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM, "@debug"] },
     async ({ documentsPage, editorPage }) => {
       const originalFileName = "GHG_Assessment_RFP Questionnaire.docx"
       const originalFilePath = path.join(__dirname, "../../data/test-files", originalFileName)
       uploadedDocuments.push(documentsPage.validateDocumentFileName(originalFileName))
 
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Upload the original file
       await documentsPage.uploadFile(originalFilePath)
@@ -256,10 +256,11 @@ test.describe("Document Management - Upload - Async tests", () => {
       // Get the path and filename of the downloaded file
       const downloadPath = await download.path()
       const downloadedFileName = download.suggestedFilename()
+      console.log("downloadedFileName: ", downloadedFileName)
       uploadedDocuments.push(documentsPage.validateDocumentFileName(downloadedFileName))
 
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Upload the downloaded file
       await documentsPage.uploadFile(downloadPath!)
