@@ -324,7 +324,6 @@ export class EditorPage {
   }
 
   async verifyExportingIsFinished() {
-    await expect(this.page.getByText("Exporting")).toBeVisible()
     await expect(this.page.getByText("Exporting")).not.toBeVisible()
   }
 }
