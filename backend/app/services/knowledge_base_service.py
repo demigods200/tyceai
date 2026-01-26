@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew, Organization
+from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew, Organization, User
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
@@ -72,7 +72,7 @@ class KnowledgeBaseService:
         self.final_doc_limit = final_doc_limit
 
     async def get_or_create_organization(
-        self, session: AsyncSession, user_id: UUID, user_email: str
+        self, session: AsyncSession, user_id: UUID, user_email: str | None = None
     ) -> Organization | None:
         """
         Get or auto-create organization for user's domain.
@@ -82,6 +82,13 @@ class KnowledgeBaseService:
         - User has public email domain (gmail.com, outlook.com, etc.)
         - User has invalid/missing email
         """
+
+        if not user_email:
+            user = await session.scalar(select(User).where(User.id == user_id))
+            if not user:
+                return None
+            user_email = user.email
+
         # BLOCK: Don't create org for public email domains
         if is_public_email_domain(user_email):
             logger.info(f"Skipping org creation for public email domain: {user_email}")
@@ -900,7 +907,7 @@ class KnowledgeBaseService:
         return """
         SELECT *
         FROM knowledge_base_document_new
-        WHERE user_id = :user_id
+        WHERE (user_id = :user_id OR organization_id = :organization_id)
             AND ingestion_status = 'success'
             AND RIGHT(knowledge_base_document_new.virtual_path, 1) != '/'
             AND (
@@ -1030,6 +1037,8 @@ class KnowledgeBaseService:
 
         hybrid_query = text(self._build_hybrid_search_query())
         fts_query = self._build_fts_query(query)
+        org = await self.get_or_create_organization(session, user_id)
+        organization_id = org.id if org else None
         chunks_result = await session.execute(
             hybrid_query,
             {
@@ -1038,6 +1047,7 @@ class KnowledgeBaseService:
                 "query_embedding": query_embedding,
                 "k": self.k,
                 "user_id": user_id,
+                "organization_id": organization_id,
                 "chunks_limit": chunks_limit,
                 "final_doc_limit": self.final_doc_limit,
                 "path_prefixes": [(p + "%") for p in path_prefixes],

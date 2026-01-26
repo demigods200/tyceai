@@ -40,6 +40,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
+import SearchFolderSelector from "@/components/file-manager/search-folder-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
@@ -803,25 +804,11 @@ export default function ComposeMessage(props: Props) {
         />
       )}
       <KnowledgeBaseSelector
-        open={picker === "knowledge-base" || picker === "search-path"}
+        open={picker === "knowledge-base"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        selectionMode={picker === "knowledge-base" ? "files" : "folders"}
-        onPick={async (selectedFiles, selectedPaths, meta) => {
-          if (meta?.kind === "folders") {
-            if (selectedPaths?.length === 0) {
-              return
-            }
-            setTools((old) => {
-              if (mode === "manual") {
-                return old.includes("search") ? [] : ["search"]
-              }
-              // agent mode: toggle search on/off
-              return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
-            })
-            setSearchPaths(selectedPaths ?? [])
-            return
-          }
+        selectionMode="files"
+        onPick={async (selectedFiles) => {
           try {
             setAttachments((old) =>
               old.concat(
@@ -839,6 +826,23 @@ export default function ComposeMessage(props: Props) {
             console.error("Failed to download documents from knowledge base:", error)
             toast.error("Failed to attach document")
           }
+        }}
+      />
+      <SearchFolderSelector
+        open={picker === "search-path"}
+        onOpenChange={(open) => !open && setPicker(undefined)}
+        onPick={(selectedPaths) => {
+          if (selectedPaths.length === 0) {
+            return
+          }
+          setTools((old) => {
+            if (mode === "manual") {
+              return old.includes("search") ? [] : ["search"]
+            }
+            // agent mode: toggle search on/off
+            return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
+          })
+          setSearchPaths(selectedPaths)
         }}
       />
     </div>
