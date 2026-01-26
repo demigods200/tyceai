@@ -15,6 +15,14 @@ export default function RootFolderView() {
 
   const memberCount = isLoading ? "—" : (orgUsersData?.users?.length ?? 0)
 
+  const formatMemberCount = (count: number | string): string => {
+    if (count === "—") return count
+    const numCount = typeof count === "string" ? parseInt(count, 10) : count
+    if (numCount === 0) return "No members"
+    if (numCount === 1) return "1 member"
+    return `${numCount} members`
+  }
+
   return (
     <main>
       <div
@@ -29,7 +37,7 @@ export default function RootFolderView() {
             Last updated
           </div>
           <div className="text-[#4f4f4f] text-sm font-medium">File size</div>
-          <div className="text-[#4f4f4f] text-sm font-medium">Member Count</div>
+          <div className="text-[#4f4f4f] text-sm font-medium">Members</div>
           <div className="w-10"></div>
         </div>
 
@@ -52,7 +60,7 @@ export default function RootFolderView() {
           </div>
           <div className="text-[#08091B]">—</div>
           <div className="text-[#08091B]">—</div>
-          <div className="text-[#08091B]">1</div>
+          <div className="text-[#08091B]">{formatMemberCount(1)}</div>
           <div className="flex gap-2 items-center">
             <span className="size-5 px-2.5" />
           </div>
@@ -77,7 +85,7 @@ export default function RootFolderView() {
           </div>
           <div className="text-[#08091B]">—</div>
           <div className="text-[#08091B]">—</div>
-          <div className="text-[#08091B]">{memberCount}</div>
+          <div className="text-[#08091B]">{formatMemberCount(memberCount)}</div>
           <div className="flex gap-2 items-center">
             <span className="size-5 px-2.5" />
           </div>
