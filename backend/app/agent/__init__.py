@@ -128,22 +128,17 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             You MUST call read_tool to access the real content. The summary alone is insufficient for detailed questions.
 
             ## When to Use
-            - The table_of_contents shows a relevant section you haven't seen yet
+            - When you want to get the actual content from specific pages based on the Table of Contents
             - User asks about a specific page or section by name
             - You need more context around a chunk's content (from search_tool results)
 
             ## When NOT to Use
             - The answer is already in the search results — use that content directly
-            - You're guessing which pages might help — check the ToC first
 
             ## Using the Table of Contents
             The ToC shows sections with page ranges: `2. Pricing [15-18]`
             1. Find the section most likely to contain what you need
             2. Read only those pages
-
-            ## Parameters
-            - document_id: UUID from the `<document_id>` tag in the attachment
-            - pages: List of 1-indexed page numbers, e.g., [15, 16, 17, 18]
 
             ## How Many Pages to Fetch
             - For a specific section: read the ENTIRE section (all pages in the ToC range)
@@ -160,10 +155,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             **Multiple calls when first read doesn't have the answer:**
             ToC: `1. MEP [76-80]`, `2. Electrical [81-90]`, `3. Site Plan [91-95]`
             Query: "What are the exterior lighting specs?"
-            - read_tool(pages=[76, 77, 78, 79, 80])  // Try MEP first
+            - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[76, 77, 78, 79, 80])  // Try MEP first
             - Result doesn't mention exterior lighting
-            - read_tool(pages=[81, 82, 83, 84, 85, 86, 87, 88, 89, 90])  // Try Electrical
-            - read_tool(pages=[91, 92, 93, 94, 95])  // Try Site Plan
+            - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[81, 82, 83, 84, 85, 86, 87, 88, 89, 90])  // Try Electrical
+            - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[91, 92, 93, 94, 95])  // Try Site Plan
             - Now you can answer or confirm it's not in the document
 
             ToC: `3. Terms and Conditions [12-18]`

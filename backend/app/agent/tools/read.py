@@ -40,6 +40,12 @@ async def read_tool(
             "Use the complete UUID from the <document_id> tag in the attachment, "
         )
 
+    if len(pages) > MAX_PAGES_PER_READ:
+        raise ModelRetry(
+            f"Too many pages requested ({len(pages)}). Maximum is {MAX_PAGES_PER_READ} per call. "
+            "Split into multiple read_tool calls."
+        )
+
     async with AsyncSessionLocal() as session:
         # TODO: Verify Ownership
         doc = await session.get(KnowledgeBaseDocumentNew, doc_uuid)
@@ -69,12 +75,6 @@ async def read_tool(
             raise ModelRetry(
                 f"You must specify which pages to read. "
                 f"Document has {total_pages} pages. Check the table_of_contents to find relevant pages."
-            )
-
-        if len(pages) > MAX_PAGES_PER_READ:
-            raise ModelRetry(
-                f"Too many pages requested ({len(pages)}). Maximum is {MAX_PAGES_PER_READ} per call. "
-                "Split into multiple read_tool calls."
             )
 
         invalid_pages = [p for p in pages if p < 1 or p > total_pages]
