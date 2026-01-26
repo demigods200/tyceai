@@ -1,4 +1,5 @@
 import { extendedAttrs, extendedCommands } from "@/tiptap/extensions/ExtendedTable"
+import { DEFAULT_MARGIN, DEFAULT_PAGE_WIDTH } from "@/tiptap/extensions/Page"
 import TableCell from "@tiptap/extension-table-cell"
 import { Plugin, Transaction } from "@tiptap/pm/state"
 import { TableMap } from "@tiptap/pm/tables"
@@ -45,7 +46,9 @@ const ExtendedTableCell = TableCell.extend({
 })
 
 function addMissingColWidth(tr: Transaction) {
-  const { pageWidth, marginLeft, marginRight } = tr.doc.attrs
+  const pageWidth = tr.doc.attrs.pageWidth ?? DEFAULT_PAGE_WIDTH
+  const marginLeft = tr.doc.attrs.marginLeft ?? DEFAULT_MARGIN
+  const marginRight = tr.doc.attrs.marginRight ?? DEFAULT_MARGIN
   let width = cmToPixels(pageWidth - marginLeft - marginRight)
 
   tr.doc.descendants((node, pos, parent) => {
