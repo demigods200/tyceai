@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.agent.context import Dependencies
 from app.db.models import Chunk, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal
+from app.utils.constants import MAX_PAGES_PER_READ
 
 
 async def read_tool(
@@ -68,6 +69,12 @@ async def read_tool(
             raise ModelRetry(
                 f"You must specify which pages to read. "
                 f"Document has {total_pages} pages. Check the table_of_contents to find relevant pages."
+            )
+
+        if len(pages) > MAX_PAGES_PER_READ:
+            raise ModelRetry(
+                f"Too many pages requested ({len(pages)}). Maximum is {MAX_PAGES_PER_READ} per call. "
+                "Split into multiple read_tool calls."
             )
 
         invalid_pages = [p for p in pages if p < 1 or p > total_pages]

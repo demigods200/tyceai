@@ -631,7 +631,7 @@ class IngestionService:
             chunk_contexts: List of contextualized chunk strings (already generated)
 
         Returns:
-            Flat list of TOC entries with title, start_chunk, level, or None if generation fails
+            Flat list of TOC entries with title, chunk_index, level, or None if generation fails
         """
         if not chunk_contexts or len(chunk_contexts) < 2:
             return None
@@ -666,9 +666,9 @@ class IngestionService:
 
         try:
             result = await toc_agent.run(user_prompt=prompt)
-            # Return flat entries sorted by start_chunk
+            # Return flat entries sorted by chunk_index
             entries = [entry.model_dump() for entry in result.output.entries]
-            return sorted(entries, key=lambda e: e["start_chunk"])
+            return sorted(entries, key=lambda e: e["chunk_index"])
         except Exception as e:
             logger.warning(f"Failed to generate structured TOC: {e}")
             return None

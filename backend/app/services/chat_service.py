@@ -232,12 +232,12 @@ class ChatService:
                     toc_text = format_toc_for_llm(document.table_of_contents, total_pages)
 
             toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
+            summary_section = f"\n<summary>{document.summary}</summary>" if document.summary else ""
             return dedent(
                 f"""
                 <{parent_tag}>
                     <document_id>{document.id}</document_id>
-                    <name>{Path(document.virtual_path).name}</name>
-                    <summary>{document.summary or ""}</summary>{toc_section}
+                    <name>{Path(document.virtual_path).name}</name>{summary_section}{toc_section}
                     <note>This is a long document. Use read_tool with the document_id and page numbers to read specific sections.</note>
                 </{parent_tag}>
                 """

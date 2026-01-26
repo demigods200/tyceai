@@ -124,7 +124,7 @@ class TocEntry(BaseModel):
     """A section in the document's table of contents."""
 
     title: str = Field(description="Section title")
-    start_chunk: int = Field(
+    chunk_index: int = Field(
         description="Chunk index (0-indexed) where this section begins. First entry must start at chunk 0."
     )
     level: int = Field(
@@ -145,8 +145,8 @@ class TableOfContentsResponse(BaseModel):
     Hierarchical table of contents for navigating a document by page ranges.
 
     RULES:
-    1. First entry MUST have start_chunk=0
-    2. Entries are ordered by start_chunk (ascending)
+    1. First entry MUST have chunk_index=0
+    2. Entries are ordered by chunk_index (ascending)
     3. CRITICAL: At each leaf level (deepest level in that branch), consecutive entries must be ≤10 chunks apart
        - If gap would be >10 chunks, ADD more entries at level 2 or 3 to subdivide
        - For a 100-page document, expect ~15-30 entries minimum
@@ -190,11 +190,11 @@ def format_toc_for_llm(toc_entries: list[dict], total_pages: int) -> str:
     for i, entry in enumerate(toc_entries):
         title = entry["title"]
         level = entry["level"]
-        start_page = entry["start_chunk"] + 1  # Convert 0-indexed to 1-indexed
+        start_page = entry["chunk_index"] + 1  # Convert 0-indexed to 1-indexed
 
         # Calculate end page from next entry or total pages
         if i + 1 < len(toc_entries):
-            end_page = toc_entries[i + 1]["start_chunk"]  # Next entry's start (0-indexed)
+            end_page = toc_entries[i + 1]["chunk_index"]  # Next entry's start (0-indexed)
         else:
             end_page = total_pages  # Last entry goes to end
 
