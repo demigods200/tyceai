@@ -50,7 +50,7 @@ test.describe("Document Management - Upload - Sync tests", () => {
         uploadedDocuments.push(documentsPage.validateDocumentFileName(document))
 
         // Navigate to Documents page
-        await documentsPage.navigate()
+        await documentsPage.navigatePersonalDocuments()
 
         // Upload a supported file
         await documentsPage.uploadFile(documentPath)
@@ -68,7 +68,7 @@ test.describe("Document Management - Upload - Sync tests", () => {
 
   test("Upload multiple documents", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, HIGH] }, async ({ documentsPage }) => {
     // Navigate to Documents page
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
 
     // Upload multiple files
     await documentsPage.uploadMultiFiles(supportedDocumentsPaths)
@@ -118,7 +118,7 @@ test.describe("Document Management - Upload - Async tests", () => {
       test.setTimeout(10 * 60 * 1000)
 
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Upload the large downloaded document
       await documentsPage.uploadFile(largeFilePath)
@@ -146,7 +146,7 @@ test.describe("Document Management - Upload - Async tests", () => {
       test.setTimeout(10 * 60 * 1000)
 
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Upload a long document file
       await documentsPage.uploadFile(longDocumentFilePath)
@@ -167,7 +167,7 @@ test.describe("Document Management - Upload - Async tests", () => {
     const unsupportedFileExtension = [".zip"]
 
     // Navigate to Documents page
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
 
     // Upload a zip file
     await documentsPage.uploadFile(zipFilePath)
@@ -187,7 +187,7 @@ test.describe("Document Management - Upload - Async tests", () => {
       uploadedDocuments.push(testFolderName)
 
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Upload a folder with mixed file types
       // Mixed Supported(ie: .pdf, .tc) and
@@ -209,7 +209,7 @@ test.describe("Document Management - Upload - Async tests", () => {
     uploadedDocuments.push(testFolderName)
 
     // Navigate to Documents page
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
 
     // Upload a folder with nested folders and files
     await documentsPage.uploadFolder(testFolderPath)

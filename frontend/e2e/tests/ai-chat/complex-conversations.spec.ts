@@ -70,7 +70,7 @@ test.describe("AI Chat - Complex Conversations", () => {
       const rfpDocument = "Data_Migration_RFP_Questionnaire.docx"
       const testFilePath = path.join(__dirname, `../../data/test-files/${rfpDocument}`)
 
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
       await documentsPage.uploadFile(testFilePath)
       await documentsPage.closeUploadNotification()
 

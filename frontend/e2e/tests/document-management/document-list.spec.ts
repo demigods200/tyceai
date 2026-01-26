@@ -10,7 +10,7 @@ test.describe("Document Management - Document list", () => {
 
   test("View document list", { tag: [REGRESSION, DOCUMENT_MANAGEMENT, HIGH] }, async ({ page, documentsPage }) => {
     // Navigate to Documents page
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
 
     // Verify the document columns: 'Name', 'Last updated', 'File size'
     await documentsPage.verifyColumnHeadersAreVisible(["Name", "Last updated", "File size"])
@@ -24,7 +24,7 @@ test.describe("Document Management - Document list", () => {
     { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
     async ({ page, documentsPage }) => {
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Wait for file list to load
       await documentsPage.waitDocumentsLoaded()
@@ -51,7 +51,7 @@ test.describe("Document Management - Document list", () => {
     { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
     async ({ page, documentsPage }) => {
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Wait for file list to load
       await documentsPage.waitDocumentsLoaded()
@@ -80,7 +80,7 @@ test.describe("Document Management - Document list", () => {
       const folderName = "Tyce Sample Documents"
 
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Wait for folders/files list to load
       await documentsPage.waitDocumentsLoaded()
@@ -110,7 +110,7 @@ test.describe("Document Management - Document list", () => {
       const documentName = "Tyce - Presentation"
 
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Click Search icon
       await documentsPage.clickSearchButton()
@@ -136,7 +136,7 @@ test.describe("Document Management - Document list", () => {
     const documentName = "Tyce - Order Form"
 
     // Navigate to Documents page
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
 
     // Click Search icon
     await documentsPage.clickSearchButton()
@@ -162,7 +162,7 @@ test.describe("Document Management - Document list", () => {
     const documentName = "Rename document"
 
     // Navigate to Documents page
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
 
     // Click Search icon
     await documentsPage.clickSearchButton()

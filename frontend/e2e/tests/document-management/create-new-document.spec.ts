@@ -25,7 +25,7 @@ test.describe("Document Management - Create a new document", () => {
     const newFolderName = "Test automation folder"
 
     // Navigate to Documents page
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
 
     // Click the New button on the top right
     await documentsPage.createNewFolder()
@@ -49,7 +49,7 @@ test.describe("Document Management - Create a new document", () => {
     { tag: [REGRESSION, DOCUMENT_MANAGEMENT, CRITICAL] },
     async ({ documentsPage }) => {
       // Navigate to Documents page
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
 
       // Click the New button on the top right
       await documentsPage.createNewDocument()
