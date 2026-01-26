@@ -197,12 +197,9 @@ export default function SearchFolderSelector({ onPick, ...props }: Props) {
                         className="text-sm text-[#333333] pl-11 cursor-pointer hover:underline"
                         onClick={() => {
                           const parts = item.path.split("/").filter(Boolean)
-                          // For files, go to parent folder; for folders, go to that folder
-                          if (!item.isFolder) {
-                            parts.pop() // Remove filename
-                          }
+                          // Go to parent folder for both files and folders
+                          parts.pop()
                           setCurrentPath(parts)
-                          setScopeExpanded(false)
                         }}>
                         {formatPathDisplay(item.path)}
                       </div>
