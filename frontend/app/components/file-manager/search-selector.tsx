@@ -315,8 +315,8 @@ export default function SearchSelector({ onPick, ...props }: Props) {
               {currentPath.length === 0 && !debouncedSearchQuery && (
                 <>
                   {[
-                    { name: DRIVES.PERSONAL.name, path: DRIVES.PERSONAL.path, documentId: "drive-documents" },
-                    { name: DRIVES.SHARED.name, path: DRIVES.SHARED.path, documentId: "drive-shared-drives" },
+                    { name: DRIVES.PERSONAL.name, path: `${DRIVES.PERSONAL.path}/`, documentId: "drive-documents" },
+                    { name: DRIVES.SHARED.name, path: `${DRIVES.SHARED.path}/`, documentId: "drive-shared-drives" },
                   ].map((drive) => {
                     const isSelected = isItemSelected(drive.documentId)
                     return (
