@@ -331,7 +331,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                             isFolder: true,
                           } as S3File)
                         }
-                        onDoubleClick={() => setCurrentPath([drive.path.replace(/\/$/, '')])}>
+                        onDoubleClick={() => setCurrentPath([drive.path.replace(/\/$/, "")])}>
                         <div
                           className="flex items-center justify-center"
                           onClick={(e) => e.stopPropagation()}
