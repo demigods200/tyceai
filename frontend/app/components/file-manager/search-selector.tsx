@@ -199,7 +199,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
               )}
             </div>
             <CollapsibleContent>
-              <div className="max-h-24 sm:max-h-32 md:max-h-40 overflow-y-auto">
+              <div className="max-h-[4.5rem] overflow-y-auto">
                 {selectedItems.length === 0 ? (
                   <p className="text-sm text-[#828282] pl-11">No folders selected. All folders will be searched.</p>
                 ) : (
@@ -207,7 +207,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                     {selectedItems.map((item) => (
                       <div
                         key={item.documentId}
-                        className="text-sm text-[#333333] pl-11 cursor-pointer hover:underline"
+                        className="text-sm text-[#333333] pl-11 py-0.5 cursor-pointer hover:underline"
                         onClick={() => {
                           const parts = item.path.split("/").filter(Boolean)
                           // Go to parent folder for both files and folders
