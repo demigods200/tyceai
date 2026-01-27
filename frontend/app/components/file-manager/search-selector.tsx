@@ -178,7 +178,11 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                     {(() => {
                       if (selectedItems.length === 0) return `Searching in ${getCurrentFolderName()}`
                       const folderCount = selectedItems.filter((item) => item.isFolder).length
-                      return `Searching in ${folderCount} folder${folderCount !== 1 ? "s" : ""}`
+                      const fileCount = selectedItems.filter((item) => !item.isFolder).length
+                      const parts: string[] = []
+                      if (folderCount > 0) parts.push(`${folderCount} folder${folderCount !== 1 ? "s" : ""}`)
+                      if (fileCount > 0) parts.push(`${fileCount} file${fileCount !== 1 ? "s" : ""}`)
+                      return `Searching in ${parts.join(" and ")}`
                     })()}
                   </span>
                   {scopeExpanded ? (
@@ -195,7 +199,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
               )}
             </div>
             <CollapsibleContent>
-              <div className="max-h-32 overflow-y-auto">
+              <div className="max-h-24 sm:max-h-32 md:max-h-40 overflow-y-auto">
                 {selectedItems.length === 0 ? (
                   <p className="text-sm text-[#828282] pl-11">No folders selected. All folders will be searched.</p>
                 ) : (
@@ -232,9 +236,8 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                       const driveIds = ["drive-documents", "drive-shared-drives"]
                       return driveIds.every((id) => isItemSelected(id))
                     }
-                    // Otherwise check actual folders only (documents are disabled)
-                    const folders = files.filter((f) => f.isFolder)
-                    return folders.length > 0 && folders.every((f) => isItemSelected(f.documentId))
+                    // Otherwise check all items (folders and files)
+                    return files.length > 0 && files.every((f) => isItemSelected(f.documentId))
                   })()}
                   onCheckedChange={(checked) => {
                     // On root page, handle virtual drives
@@ -270,9 +273,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                       return
                     }
                     if (checked) {
-                      // Select all visible folders only (documents are disabled)
+                      // Select all visible items (folders and files)
                       const newItems = files
-                        .filter((f) => f.isFolder && !isItemSelected(f.documentId))
+                        .filter((f) => !isItemSelected(f.documentId))
                         .map((f) => ({
                           documentId: f.documentId,
                           path: f.path,
@@ -281,9 +284,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                         }))
                       setSelectedItems((old) => [...old, ...newItems])
                     } else {
-                      // Deselect all visible folders
-                      const visibleFolderIds = new Set(files.filter((f) => f.isFolder).map((f) => f.documentId))
-                      setSelectedItems((old) => old.filter((item) => !visibleFolderIds.has(item.documentId)))
+                      // Deselect all visible items
+                      const visibleIds = new Set(files.map((f) => f.documentId))
+                      setSelectedItems((old) => old.filter((item) => !visibleIds.has(item.documentId)))
                     }
                   }}
                   className="cursor-pointer border-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary"
@@ -331,7 +334,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                             isFolder: true,
                           } as S3File)
                         }
-                        onDoubleClick={() => setCurrentPath([drive.path])}>
+                        onDoubleClick={() => setCurrentPath([drive.path.replace(/\/$/, '')])}>
                         <div
                           className="flex items-center justify-center"
                           onClick={(e) => e.stopPropagation()}
@@ -444,7 +447,14 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                               {file.name}
                             </span>
                           </TooltipTrigger>
-                          <TooltipContent>{file.name}</TooltipContent>
+                          <TooltipContent>
+                            <div className="flex flex-col gap-1">
+                              <span className="font-medium">{file.name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {formatPathDisplay(file.path.split("/").slice(0, -1).join("/"))}
+                              </span>
+                            </div>
+                          </TooltipContent>
                         </Tooltip>
                       </div>
 
@@ -487,19 +497,19 @@ function Breadcrumbs({
   const driveName = getDriveName(path[0])
 
   return (
-    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize">
-      <Button size="icon" variant="ghost" className="size-10 [&_svg]:size-7" onClick={() => setPath([])}>
+    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize overflow-hidden min-w-0">
+      <Button size="icon" variant="ghost" className="size-10 [&_svg]:size-7 shrink-0" onClick={() => setPath([])}>
         <div className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
           <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
         </div>{" "}
       </Button>
       {path.length > 0 && (
         <>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <IconChevronsRight className="size-6 stroke-[1.5] shrink-0" />
           <Button
             size="sm"
             variant="link"
-            className="font-semibold text-base w-min px-0"
+            className="font-semibold text-base w-min px-0 shrink-0"
             onClick={() => setPath([path.at(0)!])}>
             {driveName}
           </Button>
@@ -507,10 +517,10 @@ function Breadcrumbs({
       )}
       {path.length > maxCrumbs && (
         <>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <IconChevronsRight className="size-6 stroke-[1.5] shrink-0" />
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8">
+              <Button variant="ghost" size="icon" className="size-8 shrink-0">
                 <IconDots />
               </Button>
             </PopoverTrigger>
@@ -531,11 +541,11 @@ function Breadcrumbs({
       )}
       {path.slice(path.length > maxCrumbs ? -maxCrumbs + 2 : 1).map((part, idx) => (
         <Fragment key={part}>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <IconChevronsRight className="size-6 stroke-[1.5] shrink-0" />
           <Button
             variant="link"
             size="sm"
-            className="font-semibold text-base w-min px-0"
+            className="font-semibold text-base px-0 truncate min-w-0"
             onClick={() => setPath(path.slice(0, path.length > 5 ? path.length - 2 + idx : idx + 2))}>
             {part}
           </Button>
