@@ -6,7 +6,7 @@ import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder, IconHome, IconUsers } from "@tabler/icons-react"
 
-import { getDriveName } from "@/lib/constants"
+import { DRIVES, getDriveName } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
 import { stripTrailingSlash } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
@@ -159,7 +159,7 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
                       className="rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none [&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]">
                       <IconFolder />
                     </Button>
-                    <span className="text-[#333333] truncate max-w-[100cqi]">Personal</span>
+                    <span className="text-[#333333] truncate max-w-[100cqi]">{DRIVES.PERSONAL.name}</span>
                   </div>
                   <div className="pl-1 text-[#08091B]">—</div>
                 </div>
@@ -174,7 +174,7 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
                     e.preventDefault()
                     e.stopPropagation()
                     setSelectedFolder(null)
-                    setCurrentPath(["shared-drives"])
+                    setCurrentPath([DRIVES.SHARED.path])
                   }}
                   onClick={(e) => {
                     e.preventDefault()
@@ -187,7 +187,7 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
                       className="rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none [&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]">
                       <IconUsers />
                     </Button>
-                    <span className="text-[#333333] truncate max-w-[100cqi]">Shared Drives</span>
+                    <span className="text-[#333333] truncate max-w-[100cqi]">{DRIVES.SHARED.name}</span>
                   </div>
                   <div className="pl-1 text-[#08091B]">—</div>
                 </div>
@@ -300,7 +300,7 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
 
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   const isAtRoot = path.length === 0
-  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "Personal"
+  const rootLabel = getDriveName(path[0])
 
   const homeIcon = <IconHome className="size-7 text-[#333333]" />
 
