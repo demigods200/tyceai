@@ -39,7 +39,7 @@ export default function SearchToolCall({ isLast, args, tool_name }: CommonProps 
                 </TooltipTrigger>
                 <TooltipContent className="max-w-md">
                   <ul className="text-sm space-y-0.5">
-                    {search_filters.map((path, index) => (
+                    {search_filters.map((path: string, index: number) => (
                       <li key={index} className="text-xs text-gray-600 flex gap-1.5">
                         <span className="text-gray-400">•</span>
                         {formatPath(path)}
