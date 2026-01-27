@@ -1,9 +1,18 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
 
+import { getDriveName } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../ui/tooltip"
 import type { CommonProps, ToolCallPart } from "../types"
+
+function formatPath(path: string): string {
+  const parts = path.split("/").filter(Boolean)
+  if (parts.length > 0) {
+    parts[0] = getDriveName(parts[0])
+  }
+  return parts.join(" / ") || "All"
+}
 
 export default function SearchToolCall({ isLast, args, tool_name }: CommonProps & ToolCallPart) {
   const search_filters = (args?.paths?.split("|%TYCE%|") ?? []).filter(Boolean)
@@ -20,16 +29,23 @@ export default function SearchToolCall({ isLast, args, tool_name }: CommonProps 
             <IconChevronRight className="size-5 shrink-0 transition-transform duration-200" />
             <IconBook className="size-5 mr-1" />
             {search_filters.length <= 1 ? (
-              <span>Searching in {search_filters[0] || "Documents"}</span>
+              <span>Searching in {formatPath(search_filters[0] || "")}</span>
             ) : (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="underline underline-offset-2 decoration-dotted cursor-help">
-                    Searching in {search_filters.length} folders
+                    Searching in {search_filters.length} items
                   </span>
                 </TooltipTrigger>
-                <TooltipContent className="max-w-sm whitespace-pre-wrap break-words text-left">
-                  {search_filters.join("\n")}
+                <TooltipContent className="max-w-md">
+                  <ul className="text-sm space-y-0.5">
+                    {search_filters.map((path, index) => (
+                      <li key={index} className="text-xs text-gray-600 flex gap-1.5">
+                        <span className="text-gray-400">•</span>
+                        {formatPath(path)}
+                      </li>
+                    ))}
+                  </ul>
                 </TooltipContent>
               </Tooltip>
             )}
