@@ -3,6 +3,7 @@ import { IconFolder, IconUsers } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
+import { DRIVES } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 
 export default function RootFolderView() {
@@ -54,8 +55,8 @@ export default function RootFolderView() {
             <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
               <IconFolder />
             </div>
-            <span className="text-[#08091B] truncate max-w-[100cqi]" title="My Documents">
-              Personal
+            <span className="text-[#08091B] truncate max-w-[100cqi]" title={DRIVES.PERSONAL.name}>
+              {DRIVES.PERSONAL.name}
             </span>
           </div>
           <div className="text-[#08091B]">—</div>
@@ -79,8 +80,8 @@ export default function RootFolderView() {
             <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
               <IconUsers />
             </div>
-            <span className="text-[#08091B] truncate max-w-[100cqi]" title="Shared Drives">
-              Shared Drives
+            <span className="text-[#08091B] truncate max-w-[100cqi]" title={DRIVES.SHARED.name}>
+              {DRIVES.SHARED.name}
             </span>
           </div>
           <div className="text-[#08091B]">—</div>
