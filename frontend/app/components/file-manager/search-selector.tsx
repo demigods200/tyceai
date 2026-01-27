@@ -103,8 +103,11 @@ export default function SearchSelector({ onPick, ...props }: Props) {
     let paths: string[] = []
     if (selectedItems.length > 0) {
       paths = selectedItems.map((item) => item.path)
+    } else if (currentPath.length === 0) {
+      // At root level with no selection: search all by using both drives
+      paths = [`${DRIVES.PERSONAL.path}/`, `${DRIVES.SHARED.path}/`]
     } else {
-      // If no items selected, select current path
+      // In a subfolder: use current path
       paths = [`${currentPath.join("/")}/`]
     }
     onPick(paths)
