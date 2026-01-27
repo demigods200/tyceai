@@ -42,7 +42,7 @@ type Props = {
   onPick: (paths: string[]) => void
 } & DialogProps
 
-export default function SearchFolderSelector({ onPick, ...props }: Props) {
+export default function SearchSelector({ onPick, ...props }: Props) {
   const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([])
   const [currentPath, setCurrentPath] = useState<string[]>([])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
@@ -302,9 +302,20 @@ export default function SearchFolderSelector({ onPick, ...props }: Props) {
                     return (
                       <div
                         key={drive.path}
-                        className="grid grid-cols-[40px_3fr_1fr_40px] gap-6 items-center py-3 px-2 rounded-lg select-none hover:bg-[#f2f2f2]"
+                        className="grid grid-cols-[40px_3fr_1fr_40px] gap-6 items-center py-3 px-2 rounded-lg select-none hover:bg-[#f2f2f2] cursor-pointer"
+                        onClick={() =>
+                          toggleSelection({
+                            documentId: drive.documentId,
+                            path: drive.path,
+                            name: drive.name,
+                            isFolder: true,
+                          } as S3File)
+                        }
                         onDoubleClick={() => setCurrentPath([drive.path])}>
-                        <div className="flex items-center justify-center">
+                        <div
+                          className="flex items-center justify-center"
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={isSelected}
                             onCheckedChange={() =>
@@ -363,7 +374,8 @@ export default function SearchFolderSelector({ onPick, ...props }: Props) {
                     <div
                       data-testid="search-folder-selector-item"
                       key={file.documentId}
-                      className="grid grid-cols-[40px_3fr_1fr_40px] gap-6 items-center py-3 px-2 rounded-lg select-none hover:bg-[#f2f2f2]"
+                      className="grid grid-cols-[40px_3fr_1fr_40px] gap-6 items-center py-3 px-2 rounded-lg select-none hover:bg-[#f2f2f2] cursor-pointer"
+                      onClick={() => toggleSelection(file)}
                       onDoubleClick={(e) => {
                         e.preventDefault()
                         if (file.isFolder) {
@@ -372,7 +384,10 @@ export default function SearchFolderSelector({ onPick, ...props }: Props) {
                         setSearchQuery("")
                         setDebouncedSearchQuery("")
                       }}>
-                      <div className="flex items-center justify-center">
+                      <div
+                        className="flex items-center justify-center"
+                        onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={isSelected}
                           onCheckedChange={() => toggleSelection(file)}

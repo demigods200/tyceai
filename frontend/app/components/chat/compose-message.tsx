@@ -40,7 +40,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
-import SearchFolderSelector from "@/components/file-manager/search-folder-selector"
+import SearchSelector from "@/components/file-manager/search-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
@@ -828,7 +828,7 @@ export default function ComposeMessage(props: Props) {
           }
         }}
       />
-      <SearchFolderSelector
+      <SearchSelector
         open={picker === "search-path"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         onPick={(selectedPaths) => {
