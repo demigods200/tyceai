@@ -44,6 +44,11 @@ export function stripTrailingSlash(path: string): string {
   return path.replace(/\/$/, "")
 }
 
+export function getParentPath(filePath: string): string[] {
+  const normalizedPath = stripTrailingSlash(filePath)
+  return normalizedPath.split("/").slice(0, -1)
+}
+
 export async function validatePdf(file: File) {
   if (file.size > LARGE_PDF_SIZE_BYTES) {
     return true

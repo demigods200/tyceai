@@ -4,6 +4,7 @@ import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
 import { IconArrowForward, IconCopy, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
 
+import { getParentPath } from "@/lib/fileUtils"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
 import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
@@ -36,6 +37,9 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
       </ContextMenu>
     )
   const file = files[0]
+  // Extract parent folder path from file's actual path instead of URL path
+  // This ensures rename works correctly even from search results
+  const parentPath = getParentPath(file.path)
   return (
     <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
@@ -45,7 +49,7 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
           <RenameDialog
             documentId={file.documentId}
             currentName={file.name}
-            currentPath={path}
+            currentPath={parentPath}
             isFolder={file.isFolder}
             onPopoverClose={closeContextMenu}>
             <ContextMenuItem onSelect={(e) => e.preventDefault()}>
@@ -68,7 +72,7 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
           <CopyDialog
             documentId={file.documentId}
             currentName={file.name}
-            currentPath={path}
+            currentPath={parentPath}
             onPopoverClose={closeContextMenu}>
             <ContextMenuItem onSelect={(e) => e.preventDefault()}>
               <IconCopy />
