@@ -19,7 +19,9 @@ export function getSelectedHTML(editor: Editor) {
       return elem.firstElementChild?.getHTML()
     }
   }
-  return context.firstElementChild?.outerHTML
+  return Array.from(context.children)
+    .reduce((acc, cur) => acc + cur.outerHTML, "")
+    .trim()
 }
 
 export async function waitForDocument(documentId: string | undefined, timeout = 5000) {

@@ -73,6 +73,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             2. Between tool calls
 
             - DO NOT do initial planning for simple tasks that only require 1-2 tool calls (e.g. changing 1 node).
+            - If you think the user's request requies a very long running agent run or too many 'edit_document_tool' tool calls (like generating 12+ pages of content or making 15+ tool calls), state it to the user, make a general plan first and then pick the first step/steps that can be completed in a single agent run of up to 20 tool calls.
             - Planning should be concise and action-oriented. Focus on WHAT you'll do.
             - Keep planning brief and short. Avoid doing: lengthy explanations, too many details and long enumerations/lists. Generally it must be 1-3 sentences in most cases.
             - If you already planned something in previous message, no need to repeat it again, just follow the plan with tool calls.
@@ -159,6 +160,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Write ONLY in plain markdown format in your response (no HTML, no code blocks with triple backticks)
             - Even though attachments and tool outputs contain HTML, you need to assume as if it was in markdown format and therefore your assistant response must be in simple markdown format
             - DO NOT mention 8-character alphanumeric Node IDs or any aspect of the HTML in your response, instead refer to the content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section"). Even colors you must refer by name (e.g. "red", "blue") instead of hex code. User does not understand HTML and Node IDs.
+            - In case it was impossible to complete the task in a single agent run of multiple tool calls (e.g. user prompt required making 25+ edit tool calls), state it to the user that changes were not complete and suggest what to do next.
 
             # Detailed Tool Parameters and Rules:
             {edit_tool_prompt}
@@ -169,18 +171,14 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
 @lru_cache(maxsize=8)
 def get_agent(model_name: str) -> Agent[Dependencies, str]:
-    """Get an agent configured with appropriate toolsets for the given model.
-
-    strict=True is only enabled for OpenAI models as it's an OpenAI-specific feature
-    (Structured Outputs) that causes 400 errors with Claude Sonnet/Opus 4.5.
-    """
+    """Get an agent configured with appropriate toolsets for the given model."""
     model_settings = get_model_settings(model_name)
     truncate_processor = create_truncate_history_processor(model_name)
     return Agent(
         model_name,
         deps_type=Dependencies,
         instructions=[base_instructions],
-        toolsets=[get_search_toolset(model_name), get_document_toolset(model_name)],
+        toolsets=[get_search_toolset(), get_document_toolset()],
         model_settings=model_settings,
         history_processors=[truncate_processor, fix_tool_calls],
     )

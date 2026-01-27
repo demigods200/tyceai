@@ -76,11 +76,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const posthog = usePostHog()
-  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
-    currentPath,
-    pathname,
-    query ?? "",
-  )
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
@@ -225,105 +221,111 @@ export default function FileManager() {
               </Button>
             </Form>
           </div>
-          <Popover open={isUploadOpen} onOpenChange={setIsUploadOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">
-                Upload
-                <IconCaretDownFilled />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="max-h-min w-60 p-1 rounded-xl" align="end">
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
-                <input
-                  type="file"
-                  data-testid="upload-folder"
-                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
-                  title=""
-                  // @ts-expect-error input element doesn't have types for this
-                  webkitdirectory=""
-                  onChange={(e) => {
-                    const files = e.target.files ?? []
-                    handleFileUpload(files, query ? [] : currentPath)
-                    setIsUploadOpen(false)
+          {!isRootLevel ? (
+            <>
+              <Popover open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">
+                    Upload
+                    <IconCaretDownFilled />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="max-h-min w-60 p-1 rounded-xl" align="end">
+                  <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
+                    <input
+                      type="file"
+                      data-testid="upload-folder"
+                      className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                      title=""
+                      // @ts-expect-error input element doesn't have types for this
+                      webkitdirectory=""
+                      onChange={(e) => {
+                        const files = e.target.files ?? []
+                        handleFileUpload(files, query ? [] : currentPath)
+                        setIsUploadOpen(false)
 
-                    posthog?.capture("folder_upload", {
-                      files_count: files.length,
-                      current_path: currentPath.join("/"),
-                      is_search: !!query,
-                    })
-                  }}
-                />
-                <IconFolder />
-                Upload Folder
-              </Button>
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
-                <input
-                  type="file"
-                  data-testid="upload-file"
-                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
-                  title=""
-                  onChange={(e) => {
-                    const files = e.target.files ?? []
-                    handleFileUpload(files, query ? [] : currentPath)
-                    setIsUploadOpen(false)
+                        posthog?.capture("folder_upload", {
+                          files_count: files.length,
+                          current_path: currentPath.join("/"),
+                          is_search: !!query,
+                        })
+                      }}
+                    />
+                    <IconFolder />
+                    Upload Folder
+                  </Button>
+                  <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
+                    <input
+                      type="file"
+                      data-testid="upload-file"
+                      className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                      title=""
+                      onChange={(e) => {
+                        const files = e.target.files ?? []
+                        handleFileUpload(files, query ? [] : currentPath)
+                        setIsUploadOpen(false)
 
-                    posthog?.capture("file_upload", {
-                      files_count: files.length,
-                      current_path: currentPath.join("/"),
-                      is_search: !!query,
-                    })
-                  }}
-                  multiple
-                  accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                />
-                <IconFile />
-                Upload Files
-              </Button>
-              <Button
-                variant="ghost"
-                data-testid="upload-from-google-drive"
-                className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
-                onClick={async () => {
-                  setIsUploadOpen(false)
-                  if (token) {
-                    setShowGoogleDrive(true)
-                  } else {
-                    const supabase = createClient()
-                    const session = await supabase.auth.getSession()
-                    const domain = new URL(import.meta.env.VITE_API_URL).hostname.split(".").slice(-2).join(".")
-                    document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${domain}; Secure`
-                    window.location.assign(`${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`)
-                  }
-                }}>
-                <IconBrandGoogleDrive />
-                {token ? "From Google Drive" : "Connect to Google Drive"}
-              </Button>
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start" disabled>
-                <IconCloud />
-                Connect to external source
-              </Button>
-            </PopoverContent>
-          </Popover>
+                        posthog?.capture("file_upload", {
+                          files_count: files.length,
+                          current_path: currentPath.join("/"),
+                          is_search: !!query,
+                        })
+                      }}
+                      multiple
+                      accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
+                    />
+                    <IconFile />
+                    Upload Files
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    data-testid="upload-from-google-drive"
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
+                    onClick={async () => {
+                      setIsUploadOpen(false)
+                      if (token) {
+                        setShowGoogleDrive(true)
+                      } else {
+                        const supabase = createClient()
+                        const session = await supabase.auth.getSession()
+                        const domain = new URL(import.meta.env.VITE_API_URL).hostname.split(".").slice(-2).join(".")
+                        document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${domain}; Secure`
+                        window.location.assign(
+                          `${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`,
+                        )
+                      }
+                    }}>
+                    <IconBrandGoogleDrive />
+                    {token ? "From Google Drive" : "Connect to Google Drive"}
+                  </Button>
+                  <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start" disabled>
+                    <IconCloud />
+                    Connect to external source
+                  </Button>
+                </PopoverContent>
+              </Popover>
 
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button data-testid="new-file-button" variant="primary" className="px-3 py-2">
-                <IconPlus />
-                New
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="max-h-min p-1 w-60 rounded-xl" align="end">
-              <NewFolderDialog createFolder={createFolder} />
-              <Button
-                variant="ghost"
-                className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
-                disabled={isPending}
-                onClick={() => mutate()}>
-                {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
-                New Document
-              </Button>
-            </PopoverContent>
-          </Popover>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button data-testid="new-file-button" variant="primary" className="px-3 py-2">
+                    <IconPlus />
+                    New
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="max-h-min p-1 w-60 rounded-xl" align="end">
+                  <NewFolderDialog createFolder={createFolder} />
+                  <Button
+                    variant="ghost"
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
+                    disabled={isPending}
+                    onClick={() => mutate()}>
+                    {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
+                    New Document
+                  </Button>
+                </PopoverContent>
+              </Popover>
+            </>
+          ) : null}
         </div>
         {!isServer && (
           <GoogleDrivePicker
