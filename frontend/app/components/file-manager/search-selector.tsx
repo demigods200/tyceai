@@ -17,6 +17,7 @@ import {
 } from "@tabler/icons-react"
 import { useQueryClient } from "@tanstack/react-query"
 
+import { DRIVES, getDriveName } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
 import { debounce } from "@/lib/functions"
 import { cn } from "@/lib/utils"
@@ -110,18 +111,20 @@ export default function SearchSelector({ onPick, ...props }: Props) {
     onOpenChange(false)
   }
 
-  // Format path for display (e.g., "documents/Shared/Bookmarks" -> "Shared / Bookmarks")
+  // Format path for display (e.g., "documents/Folder/Subfolder" -> "Personal / Folder / Subfolder")
   const formatPathDisplay = (path: string) => {
     const parts = path.split("/").filter(Boolean)
-    // Remove "documents" prefix if present
-    if (parts[0] === "documents") {
-      parts.shift()
+    if (parts.length > 0) {
+      parts[0] = getDriveName(parts[0])
     }
-    // Remove trailing empty string from paths ending with /
-    if (parts[parts.length - 1] === "") {
-      parts.pop()
-    }
-    return parts.join(" / ") || "All Documents"
+    return parts.join(" / ") || "All"
+  }
+
+  const getCurrentFolderName = () => {
+    const filteredPath = currentPath.filter(Boolean)
+    if (filteredPath.length === 0) return "All"
+    if (filteredPath.length === 1) return getDriveName(filteredPath[0])
+    return filteredPath[filteredPath.length - 1]
   }
 
   return (
@@ -169,8 +172,19 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                 <Button variant="ghost" className="flex items-center gap-2 p-0 h-auto hover:bg-transparent">
                   <IconBook className="size-5 text-[#333333]" />
                   <span className="text-sm font-medium text-[#333333] py-1">
-                    Searching in {selectedItems.length === 0 ? "All" : selectedItems.length} Document
-                    {selectedItems.length !== 1 ? "s" : ""}
+                    {(() => {
+                      if (selectedItems.length === 0) return `Searching in ${getCurrentFolderName()}`
+                      const folderCount = selectedItems.filter((item) => item.isFolder).length
+                      const documentCount = selectedItems.length - folderCount
+                      const parts: string[] = []
+                      if (folderCount > 0) {
+                        parts.push(`${folderCount} folder${folderCount !== 1 ? "s" : ""}`)
+                      }
+                      if (documentCount > 0) {
+                        parts.push(`${documentCount} specific document${documentCount !== 1 ? "s" : ""}`)
+                      }
+                      return `Searching in ${parts.join(", ")}`
+                    })()}
                   </span>
                   {scopeExpanded ? (
                     <IconChevronUp className="size-4 text-[#828282]" />
@@ -188,7 +202,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
             <CollapsibleContent>
               <div className="max-h-32 overflow-y-auto">
                 {selectedItems.length === 0 ? (
-                  <p className="text-sm text-[#828282] pl-11">No items selected. All documents will be searched.</p>
+                  <p className="text-sm text-[#828282] pl-11">No items selected. All folders will be searched.</p>
                 ) : (
                   <div className="flex flex-col">
                     {selectedItems.map((item) => (
@@ -230,8 +244,18 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                     // On root page, handle virtual drives
                     if (currentPath.length === 0 && !debouncedSearchQuery) {
                       const virtualDrives = [
-                        { name: "Documents", path: "documents/", documentId: "drive-documents", isFolder: true },
-                        { name: "Shared", path: "shared-drives/", documentId: "drive-shared-drives", isFolder: true },
+                        {
+                          name: DRIVES.PERSONAL.name,
+                          path: `${DRIVES.PERSONAL.path}/`,
+                          documentId: "drive-documents",
+                          isFolder: true,
+                        },
+                        {
+                          name: DRIVES.SHARED.name,
+                          path: `${DRIVES.SHARED.path}/`,
+                          documentId: "drive-shared-drives",
+                          isFolder: true,
+                        },
                       ]
                       if (checked) {
                         const newItems = virtualDrives
@@ -295,8 +319,8 @@ export default function SearchSelector({ onPick, ...props }: Props) {
               {currentPath.length === 0 && !debouncedSearchQuery && (
                 <>
                   {[
-                    { name: "Documents", path: "documents", documentId: "drive-documents" },
-                    { name: "Shared", path: "shared-drives", documentId: "drive-shared-drives" },
+                    { name: DRIVES.PERSONAL.name, path: DRIVES.PERSONAL.path, documentId: "drive-documents" },
+                    { name: DRIVES.SHARED.name, path: DRIVES.SHARED.path, documentId: "drive-shared-drives" },
                   ].map((drive) => {
                     const isSelected = isItemSelected(drive.documentId)
                     return (
@@ -450,7 +474,7 @@ function Breadcrumbs({
   setPath: (path: string[]) => void
   maxCrumbs: number
 }) {
-  const driveName = path[0] === "shared-drives" ? "Shared" : "Personal"
+  const driveName = getDriveName(path[0])
 
   return (
     <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize">

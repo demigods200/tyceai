@@ -6,6 +6,7 @@ import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder } from "@tabler/icons-react"
 
+import { getDriveName } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
 import { stripTrailingSlash } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
