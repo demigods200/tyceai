@@ -406,7 +406,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                       onDoubleClick={(e) => {
                         e.preventDefault()
                         if (file.isFolder) {
-                          setCurrentPath(file.path.split("/"))
+                          setCurrentPath(file.path.split("/").filter(Boolean))
                         }
                         setSearchQuery("")
                         setDebouncedSearchQuery("")
