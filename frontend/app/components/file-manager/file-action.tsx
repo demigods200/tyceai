@@ -65,14 +65,12 @@ export function FileActions({ file, path, onDelete }: Props) {
             Move
           </Button>
         </MoveSelector>
-        {file.path?.startsWith("shared-drives") && (
-          <ManageAccessDialog onPopoverClose={() => setOpen(false)}>
-            <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
-              <IconUsers />
-              Manage Access
-            </Button>
-          </ManageAccessDialog>
-        )}
+        <ManageAccessDialog path={path} filePath={file.path} onPopoverClose={() => setOpen(false)}>
+          <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
+            <IconUsers />
+            Manage Access
+          </Button>
+        </ManageAccessDialog>
         {!file.isFolder && (
           <CopyDialog
             documentId={file.documentId}

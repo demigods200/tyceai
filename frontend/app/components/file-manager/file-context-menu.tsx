@@ -2,11 +2,20 @@ import { useRef } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
-import { IconArrowForward, IconCopy, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
+import {
+  IconArrowForward,
+  IconCopy,
+  IconDownload,
+  IconEdit,
+  IconLoader2,
+  IconTrash,
+  IconUsers,
+} from "@tabler/icons-react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
 import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
+import ManageAccessDialog from "./manage-access-dialog"
 import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
 
@@ -64,6 +73,12 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
             Move {files.length === 1 ? "" : `${files.length} items`}
           </ContextMenuItem>
         </MoveSelector>
+        <ManageAccessDialog path={path} filePath={file.path} onPopoverClose={closeContextMenu}>
+          <ContextMenuItem onSelect={(e) => e.preventDefault()}>
+            <IconUsers />
+            Manage Access
+          </ContextMenuItem>
+        </ManageAccessDialog>
         {!file.isFolder && files.length === 1 && (
           <CopyDialog
             documentId={file.documentId}
