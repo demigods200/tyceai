@@ -178,11 +178,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                     {(() => {
                       if (selectedItems.length === 0) return `Searching in ${getCurrentFolderName()}`
                       const folderCount = selectedItems.filter((item) => item.isFolder).length
-                      const fileCount = selectedItems.filter((item) => !item.isFolder).length
-                      const parts: string[] = []
-                      if (folderCount > 0) parts.push(`${folderCount} folder${folderCount !== 1 ? "s" : ""}`)
-                      if (fileCount > 0) parts.push(`${fileCount} file${fileCount !== 1 ? "s" : ""}`)
-                      return `Searching in ${parts.join(" and ")}`
+                      return `Searching in ${folderCount} folder${folderCount !== 1 ? "s" : ""}`
                     })()}
                   </span>
                   {scopeExpanded ? (
@@ -236,8 +232,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                       const driveIds = ["drive-documents", "drive-shared-drives"]
                       return driveIds.every((id) => isItemSelected(id))
                     }
-                    // Otherwise check all items (folders and files)
-                    return files.length > 0 && files.every((f) => isItemSelected(f.documentId))
+                    // Otherwise check folders only (files are not selectable)
+                    const folders = files.filter((f) => f.isFolder)
+                    return folders.length > 0 && folders.every((f) => isItemSelected(f.documentId))
                   })()}
                   onCheckedChange={(checked) => {
                     // On root page, handle virtual drives
@@ -273,9 +270,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                       return
                     }
                     if (checked) {
-                      // Select all visible items (folders and files)
+                      // Select all visible folders only (files are not selectable)
                       const newItems = files
-                        .filter((f) => !isItemSelected(f.documentId))
+                        .filter((f) => f.isFolder && !isItemSelected(f.documentId))
                         .map((f) => ({
                           documentId: f.documentId,
                           path: f.path,
@@ -284,9 +281,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                         }))
                       setSelectedItems((old) => [...old, ...newItems])
                     } else {
-                      // Deselect all visible items
-                      const visibleIds = new Set(files.map((f) => f.documentId))
-                      setSelectedItems((old) => old.filter((item) => !visibleIds.has(item.documentId)))
+                      // Deselect all visible folders
+                      const visibleFolderIds = new Set(files.filter((f) => f.isFolder).map((f) => f.documentId))
+                      setSelectedItems((old) => old.filter((item) => !visibleFolderIds.has(item.documentId)))
                     }
                   }}
                   className="cursor-pointer border-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary"
