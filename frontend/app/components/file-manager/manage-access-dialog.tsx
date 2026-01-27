@@ -75,6 +75,9 @@ export default function ManageAccessDialog({
         ]
       : data?.users || []
 
+  // For personal directories, we need to wait for user data to load
+  const isLoadingPersonalUser = isPersonalDirectory && !user
+
   return (
     <Dialog {...props} open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
@@ -90,7 +93,7 @@ export default function ManageAccessDialog({
         </DialogHeader>
 
         <div className="px-4 min-h-[200px]">
-          {isLoading ? (
+          {isLoading || isLoadingPersonalUser ? (
             <div className="flex items-center justify-center h-[200px]">
               <IconLoader2 className="w-8 h-8 animate-spin text-gray-400" />
             </div>
