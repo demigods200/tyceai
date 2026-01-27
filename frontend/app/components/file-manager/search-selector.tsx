@@ -178,15 +178,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                     {(() => {
                       if (selectedItems.length === 0) return `Searching in ${getCurrentFolderName()}`
                       const folderCount = selectedItems.filter((item) => item.isFolder).length
-                      const documentCount = selectedItems.length - folderCount
-                      const parts: string[] = []
-                      if (folderCount > 0) {
-                        parts.push(`${folderCount} folder${folderCount !== 1 ? "s" : ""}`)
-                      }
-                      if (documentCount > 0) {
-                        parts.push(`${documentCount} specific document${documentCount !== 1 ? "s" : ""}`)
-                      }
-                      return `Searching in ${parts.join(", ")}`
+                      return `Searching in ${folderCount} folder${folderCount !== 1 ? "s" : ""}`
                     })()}
                   </span>
                   {scopeExpanded ? (
@@ -205,7 +197,7 @@ export default function SearchSelector({ onPick, ...props }: Props) {
             <CollapsibleContent>
               <div className="max-h-32 overflow-y-auto">
                 {selectedItems.length === 0 ? (
-                  <p className="text-sm text-[#828282] pl-11">No items selected. All folders will be searched.</p>
+                  <p className="text-sm text-[#828282] pl-11">No folders selected. All folders will be searched.</p>
                 ) : (
                   <div className="flex flex-col">
                     {selectedItems.map((item) => (
@@ -240,8 +232,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                       const driveIds = ["drive-documents", "drive-shared-drives"]
                       return driveIds.every((id) => isItemSelected(id))
                     }
-                    // Otherwise check actual files
-                    return files.length > 0 && files.every((f) => isItemSelected(f.documentId))
+                    // Otherwise check actual folders only (documents are disabled)
+                    const folders = files.filter((f) => f.isFolder)
+                    return folders.length > 0 && folders.every((f) => isItemSelected(f.documentId))
                   })()}
                   onCheckedChange={(checked) => {
                     // On root page, handle virtual drives
@@ -277,9 +270,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                       return
                     }
                     if (checked) {
-                      // Select all visible files
+                      // Select all visible folders only (documents are disabled)
                       const newItems = files
-                        .filter((f) => !isItemSelected(f.documentId))
+                        .filter((f) => f.isFolder && !isItemSelected(f.documentId))
                         .map((f) => ({
                           documentId: f.documentId,
                           path: f.path,
@@ -288,9 +281,9 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                         }))
                       setSelectedItems((old) => [...old, ...newItems])
                     } else {
-                      // Deselect all visible files
-                      const visibleIds = new Set(files.map((f) => f.documentId))
-                      setSelectedItems((old) => old.filter((item) => !visibleIds.has(item.documentId)))
+                      // Deselect all visible folders
+                      const visibleFolderIds = new Set(files.filter((f) => f.isFolder).map((f) => f.documentId))
+                      setSelectedItems((old) => old.filter((item) => !visibleFolderIds.has(item.documentId)))
                     }
                   }}
                   className="cursor-pointer border-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary"
@@ -397,12 +390,16 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                 (currentPath.length > 0 || debouncedSearchQuery) &&
                 files.map((file) => {
                   const isSelected = isItemSelected(file.documentId)
+                  const isSelectable = file.isFolder
                   return (
                     <div
                       data-testid="search-folder-selector-item"
                       key={file.documentId}
-                      className="grid grid-cols-[40px_3fr_1fr_40px] gap-6 items-center py-3 px-2 rounded-lg select-none hover:bg-[#f2f2f2] cursor-pointer"
-                      onClick={() => toggleSelection(file)}
+                      className={cn(
+                        "grid grid-cols-[40px_3fr_1fr_40px] gap-6 items-center py-3 px-2 rounded-lg select-none",
+                        isSelectable ? "hover:bg-[#f2f2f2] cursor-pointer" : "opacity-50 cursor-default",
+                      )}
+                      onClick={() => isSelectable && toggleSelection(file)}
                       onDoubleClick={(e) => {
                         e.preventDefault()
                         if (file.isFolder) {
@@ -415,11 +412,15 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                         className="flex items-center justify-center"
                         onClick={(e) => e.stopPropagation()}
                         onDoubleClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={() => toggleSelection(file)}
-                          className="cursor-pointer border-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                        />
+                        {isSelectable ? (
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => toggleSelection(file)}
+                            className="cursor-pointer border-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                          />
+                        ) : (
+                          <div className="size-4" />
+                        )}
                       </div>
                       <div className="place-items-center flex align-center gap-6 @container">
                         <Button
@@ -435,13 +436,19 @@ export default function SearchSelector({ onPick, ...props }: Props) {
                         </Button>
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
+                            <span
+                              className={cn(
+                                "truncate max-w-[100cqi]",
+                                isSelectable ? "text-[#333333]" : "text-[#828282]",
+                              )}>
+                              {file.name}
+                            </span>
                           </TooltipTrigger>
                           <TooltipContent>{file.name}</TooltipContent>
                         </Tooltip>
                       </div>
 
-                      <div className="pl-1 text-[#08091B]">
+                      <div className={cn("pl-1", isSelectable ? "text-[#08091B]" : "text-[#828282]")}>
                         <Tooltip>
                           <TooltipTrigger className="cursor-pointer">
                             {!file.isFolder && dayjs().to(file.uploadDate)}

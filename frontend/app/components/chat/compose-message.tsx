@@ -447,7 +447,7 @@ export default function ComposeMessage(props: Props) {
                 <IconBook />
                 {searchPaths.length === 1
                   ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
-                  : `Searching in ${searchPaths.length} items`}
+                  : `Searching in ${searchPaths.length} folders`}
               </Button>
             </TooltipTrigger>
             <TooltipContent className="max-w-md">

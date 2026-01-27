@@ -34,7 +34,7 @@ export default function SearchToolCall({ isLast, args, tool_name }: CommonProps 
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="underline underline-offset-2 decoration-dotted cursor-help">
-                    Searching in {search_filters.length} items
+                    Searching in {search_filters.length} folders
                   </span>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-md">
