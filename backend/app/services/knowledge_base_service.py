@@ -610,7 +610,7 @@ class KnowledgeBaseService:
             target_path += "/"
 
         path_obj = Path(target_path.rstrip("/"))
-        is_shared_drive = target_path.startswith("shared-drives/")
+        is_shared_drive = target_path.startswith(KBVirtualPath.SHARED_DRIVES)
 
         # Safety check: ensure the path is actually under documents or shared-drives folder
         if not (is_shared_drive or path_obj.is_relative_to(S3Folder.DOCUMENTS.value)):
