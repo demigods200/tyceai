@@ -593,7 +593,7 @@ class KnowledgeBaseService:
     ) -> None:
         """Create all folders in the path recursively, including the target folder."""
         # Check if path is under documents or shared-drives
-        is_shared_drive = target_path.startswith("shared-drives/")
+
         is_documents = (
             target_path.startswith(S3Folder.DOCUMENTS.value)
             or target_path == S3Folder.DOCUMENTS.value
@@ -610,6 +610,7 @@ class KnowledgeBaseService:
             target_path += "/"
 
         path_obj = Path(target_path.rstrip("/"))
+        is_shared_drive = target_path.startswith("shared-drives/")
 
         # Safety check: ensure the path is actually under documents or shared-drives folder
         if not (is_shared_drive or path_obj.is_relative_to(S3Folder.DOCUMENTS.value)):
