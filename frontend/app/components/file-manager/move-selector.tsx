@@ -4,7 +4,7 @@ import { useMoveFiles } from "@/hooks/use-move-files"
 import { S3Folder } from "@/services/allServices"
 import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
-import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder } from "@tabler/icons-react"
+import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder, IconHome, IconUsers } from "@tabler/icons-react"
 
 import { getDriveName } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
@@ -31,9 +31,13 @@ type Props = {
 export default function MoveSelector({ children, sourceFiles, onMove, ...props }: Props) {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
   const firstFile = sourceFiles[0]
-  const initialPath = firstFile ? stripTrailingSlash(firstFile.path).split("/").slice(0, -1) : [S3Folder.DOCUMENTS]
-  const [currentPath, setCurrentPath] = useState(initialPath.length > 0 ? initialPath : [S3Folder.DOCUMENTS])
+  const initialPath = firstFile ? stripTrailingSlash(firstFile.path).split("/").slice(0, -1) : []
+  const [currentPath, setCurrentPath] = useState(initialPath)
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+
+  // Determine if we're at root level (showing Personal and Shared Drives)
+  const isAtRoot = currentPath.length === 0
+
   const { files, isLoading } = useFileList({ path: currentPath, sort })
   const [open, setOpen] = useState(false)
 
@@ -41,20 +45,12 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
     onSuccess: (destinationFolder) => onMove(destinationFolder),
   })
 
-  // Reset currentPath when sourceFiles changes (after a move operation)
-  useEffect(() => {
-    if (firstFile) {
-      const newPath = stripTrailingSlash(firstFile.path).split("/").slice(0, -1)
-      setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
-      setSelectedFolder(null) // Also reset selected folder
-    }
-  }, [firstFile?.path])
-
-  // Sync with external open prop
+  // Reset to initial path when dialog opens
   useEffect(() => {
     if (props.open && firstFile) {
       const newPath = stripTrailingSlash(firstFile.path).split("/").slice(0, -1)
-      setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
+      setCurrentPath(newPath)
+      setSelectedFolder(null)
       setOpen(true)
     }
   }, [props.open, firstFile?.path])
@@ -63,21 +59,23 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
   const sourceDocumentIds = sourceFiles.map((f) => f.documentId)
   const hasFolderInSelection = sourceFiles.some((f) => f.isFolder)
 
-  const folders = files.filter((file) => {
-    if (!file.isFolder) return false
-    if (sourceDocumentIds.includes(file.documentId)) return false
+  const folders = isAtRoot
+    ? [] // Root folders are handled separately
+    : files.filter((file) => {
+        if (!file.isFolder) return false
+        if (sourceDocumentIds.includes(file.documentId)) return false
 
-    // Prevent moving folder into its own children
-    if (hasFolderInSelection) {
-      const targetPath = currentPath.concat([file.name]).join("/")
-      // Check if target path is inside any of the source folders
-      return !sourceFiles.some(
-        (sourceFile) => sourceFile.isFolder && targetPath.startsWith(stripTrailingSlash(sourceFile.path) + "/"),
-      )
-    }
+        // Prevent moving folder into its own children
+        if (hasFolderInSelection) {
+          const targetPath = currentPath.concat([file.name]).join("/")
+          // Check if target path is inside any of the source folders
+          return !sourceFiles.some(
+            (sourceFile) => sourceFile.isFolder && targetPath.startsWith(stripTrailingSlash(sourceFile.path) + "/"),
+          )
+        }
 
-    return true
-  })
+        return true
+      })
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
@@ -89,16 +87,36 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
   }
 
   const handleMove = () => {
-    let destinationPath = currentPath.join("/")
-
-    if (selectedFolder) {
-      const selectedFolderData = folders.find((f) => f.documentId === selectedFolder)
-      if (selectedFolderData) {
-        destinationPath = `${destinationPath}/${selectedFolderData.name}`
-      }
-    }
+    const destinationPath = getDestinationPath()
     if (sourceFiles.length > 0) moveDocumentsOrFolders({ filesToMove: sourceFiles, destinationFolder: destinationPath })
     onOpenChange(false)
+  }
+
+  const getDestinationPath = () => {
+    let path = currentPath.join("/")
+
+    if (selectedFolder) {
+      if (isAtRoot) {
+        path = selectedFolder === "personal" ? S3Folder.DOCUMENTS : "shared-drives"
+      } else {
+        const selectedFolderData = folders.find((f) => f.documentId === selectedFolder)
+        if (selectedFolderData) {
+          path = `${path}/${selectedFolderData.name}`
+        }
+      }
+    }
+
+    return path
+  }
+
+  const isMoveDisabled = () => {
+    if (!firstFile) return true
+    if (isAtRoot && !selectedFolder) return true
+
+    const sourcePath = stripTrailingSlash(firstFile.path).split("/").slice(0, -1).join("/")
+    const destinationPath = getDestinationPath()
+
+    return sourcePath === destinationPath
   }
 
   return (
@@ -115,101 +133,163 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
         </div>
         <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
           <div className="flex flex-col gap-3 bg-white py-4 px-6 rounded-2xl">
-            <div className={cn("grid gap-6 items-center p-2 border-b border-neutral-200 grid-cols-[1.5fr_1fr]")}>
-              <Button
-                className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
-                variant="link"
-                onClick={() => {
-                  setSort((old) => ({ name: old.name === "desc" ? "asc" : "desc" }))
-                }}>
-                Folder Name
-                {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
-              </Button>
-              <Button
-                className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
-                variant="link"
-                onClick={() => {
-                  setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
-                }}>
-                Last Updated
-                {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
-              </Button>
-            </div>
-
-            <div>
-              {isLoading &&
-                Array.from({ length: 3 })
-                  .fill(null)
-                  .map((_, idx) => (
-                    <div
-                      key={idx}
-                      className={cn("grid gap-6 items-center py-3 px-2 select-none grid-cols-[1.5fr_1fr]")}>
-                      <div className="place-items-center flex align-center gap-6">
-                        <Skeleton className="size-10 rounded-md bg-neutral-300 select-none" />
-                        <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
-                      </div>
-                      <div className="text-[#828282]">
-                        <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
-                      </div>
-                    </div>
-                  ))}
-
-              {!isLoading && folders.length === 0 && (
-                <div className="flex flex-col gap-2 items-center justify-center min-h-[200px] text-gray-500">
-                  <IconFolder />
-                  <p className="text-sm">No folders in this location</p>
-                </div>
-              )}
-
-              {/* Folder Rows */}
-              {!isLoading &&
-                folders.map((folder) => (
-                  <div
-                    key={folder.documentId}
-                    className={cn(
-                      "grid grid-cols-[1.5fr_1fr] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                      selectedFolder === folder.documentId ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
-                    )}
-                    onDoubleClick={(e) => {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      setSelectedFolder(null)
-                      setCurrentPath(currentPath.concat([folder.name]))
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault()
-                      setSelectedFolder(folder.documentId === selectedFolder ? null : folder.documentId)
-                    }}>
-                    <div className="place-items-center flex align-center gap-6 @container">
-                      <Button
-                        size="icon"
-                        variant="secondary"
-                        className="rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none [&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]">
-                        <IconFolder />
-                      </Button>
-                      <span className="text-[#333333] truncate max-w-[100cqi]">{folder.name}</span>
-                    </div>
-
-                    <div className="pl-1 text-[#08091B]">
-                      <Tooltip>
-                        <TooltipTrigger className="cursor-pointer">{dayjs().to(folder.uploadDate)}</TooltipTrigger>
-                        <TooltipContent>{dayjs(folder.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
-                      </Tooltip>
-                    </div>
+            {/* Root Level: Show Personal and Shared Drives */}
+            {isAtRoot ? (
+              <div className="flex flex-col gap-3">
+                {/* Personal Drive */}
+                <div
+                  className={cn(
+                    "grid grid-cols-[1.5fr_1fr] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                    selectedFolder === "personal" ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                  )}
+                  onDoubleClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setSelectedFolder(null)
+                    setCurrentPath([S3Folder.DOCUMENTS])
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setSelectedFolder(selectedFolder === "personal" ? null : "personal")
+                  }}>
+                  <div className="place-items-center flex align-center gap-6 @container">
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none [&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]">
+                      <IconFolder />
+                    </Button>
+                    <span className="text-[#333333] truncate max-w-[100cqi]">Personal</span>
                   </div>
-                ))}
-            </div>
+                  <div className="pl-1 text-[#08091B]">—</div>
+                </div>
+
+                {/* Shared Drives */}
+                <div
+                  className={cn(
+                    "grid grid-cols-[1.5fr_1fr] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                    selectedFolder === "shared-drives" ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                  )}
+                  onDoubleClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setSelectedFolder(null)
+                    setCurrentPath(["shared-drives"])
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setSelectedFolder(selectedFolder === "shared-drives" ? null : "shared-drives")
+                  }}>
+                  <div className="place-items-center flex align-center gap-6 @container">
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none [&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]">
+                      <IconUsers />
+                    </Button>
+                    <span className="text-[#333333] truncate max-w-[100cqi]">Shared Drives</span>
+                  </div>
+                  <div className="pl-1 text-[#08091B]">—</div>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Header for folder list */}
+                <div className={cn("grid gap-6 items-center p-2 border-b border-neutral-200 grid-cols-[1.5fr_1fr]")}>
+                  <Button
+                    className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+                    variant="link"
+                    onClick={() => {
+                      setSort((old) => ({ name: old.name === "desc" ? "asc" : "desc" }))
+                    }}>
+                    Folder Name
+                    {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+                  </Button>
+                  <Button
+                    className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+                    variant="link"
+                    onClick={() => {
+                      setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
+                    }}>
+                    Last Updated
+                    {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+                  </Button>
+                </div>
+
+                <div>
+                  {isLoading &&
+                    Array.from({ length: 3 })
+                      .fill(null)
+                      .map((_, idx) => (
+                        <div
+                          key={idx}
+                          className={cn("grid gap-6 items-center py-3 px-2 select-none grid-cols-[1.5fr_1fr]")}>
+                          <div className="place-items-center flex align-center gap-6">
+                            <Skeleton className="size-10 rounded-md bg-neutral-300 select-none" />
+                            <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                          </div>
+                          <div className="text-[#828282]">
+                            <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
+                          </div>
+                        </div>
+                      ))}
+
+                  {!isLoading && folders.length === 0 && (
+                    <div className="flex flex-col gap-2 items-center justify-center min-h-[200px] text-gray-500">
+                      <IconFolder />
+                      <p className="text-sm">No folders in this location</p>
+                    </div>
+                  )}
+
+                  {/* Folder Rows */}
+                  {!isLoading &&
+                    folders.map((folder) => (
+                      <div
+                        key={folder.documentId}
+                        className={cn(
+                          "grid grid-cols-[1.5fr_1fr] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                          selectedFolder === folder.documentId ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                        )}
+                        onDoubleClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          setSelectedFolder(null)
+                          setCurrentPath(currentPath.concat([folder.name]))
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          setSelectedFolder(folder.documentId === selectedFolder ? null : folder.documentId)
+                        }}>
+                        <div className="place-items-center flex align-center gap-6 @container">
+                          <Button
+                            size="icon"
+                            variant="secondary"
+                            className="rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none [&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]">
+                            <IconFolder />
+                          </Button>
+                          <span className="text-[#333333] truncate max-w-[100cqi]">{folder.name}</span>
+                        </div>
+
+                        <div className="pl-1 text-[#08091B]">
+                          <Tooltip>
+                            <TooltipTrigger className="cursor-pointer">{dayjs().to(folder.uploadDate)}</TooltipTrigger>
+                            <TooltipContent>
+                              {dayjs(folder.uploadDate).tz(dayjs.tz.guess()).format("lll")}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
         <DialogFooter className="p-4 border-t">
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button
-            variant="primary"
-            onClick={handleMove}
-            disabled={isMoving} // Can move to current folder even if no subfolder is selected
-          >
+          <Button variant="primary" onClick={handleMove} disabled={isMoving || isMoveDisabled()}>
             Move
           </Button>
         </DialogFooter>
@@ -219,27 +299,47 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
 }
 
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
+  const isAtRoot = path.length === 0
+  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "Personal"
+
+  const homeIcon = <IconHome className="size-7 text-[#333333]" />
+
   return (
     <DialogTitle className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
-      <Button
-        size="sm"
-        variant="link"
-        className="font-semibold text-base w-min px-0"
-        onClick={() => setPath([path.at(0)!])}>
-        Documents
-      </Button>
-      {path.slice(1).map((part, idx) => (
-        <Fragment key={part}>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
+      {isAtRoot ? (
+        homeIcon
+      ) : (
+        <button
+          type="button"
+          className="cursor-pointer hover:text-primary transition-colors"
+          onClick={() => setPath([])}>
+          {homeIcon}
+        </button>
+      )}
+      {!isAtRoot && (
+        <>
+          <IconChevronsRight className="size-5 stroke-[1.5] text-[#828282]" />
           <Button
-            variant="link"
             size="sm"
+            variant="link"
             className="font-semibold text-base w-min px-0"
-            onClick={() => setPath(path.slice(0, idx + 2))}>
-            {part}
+            onClick={() => setPath([path[0]])}>
+            {rootLabel}
           </Button>
-        </Fragment>
-      ))}
+          {path.slice(1).map((part, idx) => (
+            <Fragment key={part}>
+              <IconChevronsRight className="size-5 stroke-[1.5] text-[#828282]" />
+              <Button
+                variant="link"
+                size="sm"
+                className="font-semibold text-base w-min px-0"
+                onClick={() => setPath(path.slice(0, idx + 2))}>
+                {part}
+              </Button>
+            </Fragment>
+          ))}
+        </>
+      )}
     </DialogTitle>
   )
 }
