@@ -4,6 +4,7 @@ import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
 import { IconArrowForward, IconCopy, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
 
+import { getParentPath } from "@/lib/fileUtils"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
 import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
@@ -38,9 +39,7 @@ export default function FileContextMenu({ children, files, path, onDelete, onOpe
   const file = files[0]
   // Extract parent folder path from file's actual path instead of URL path
   // This ensures rename works correctly even from search results
-  // Remove trailing slash for folders before splitting
-  const normalizedPath = file.path.replace(/\/$/, "")
-  const parentPath = normalizedPath.split("/").slice(0, -1)
+  const parentPath = getParentPath(file.path)
   return (
     <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>

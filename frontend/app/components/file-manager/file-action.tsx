@@ -13,6 +13,7 @@ import {
   IconUsers,
 } from "@tabler/icons-react"
 
+import { getParentPath } from "@/lib/fileUtils"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import CopyDialog from "./copy-dialog"
@@ -34,9 +35,7 @@ export function FileActions({ file, path, onDelete }: Props) {
 
   // Extract parent folder path from file's actual path instead of URL path
   // This ensures rename works correctly even from search results
-  // Remove trailing slash for folders before splitting
-  const normalizedPath = file.path.replace(/\/$/, "")
-  const parentPath = normalizedPath.split("/").slice(0, -1)
+  const parentPath = getParentPath(file.path)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
