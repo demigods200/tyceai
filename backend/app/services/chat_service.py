@@ -220,25 +220,31 @@ class ChatService:
         if not document.s3_key:
             return None
 
-        if document.is_long_document:
+        if document.is_long_document and document.virtual_path.lower().endswith(".pdf"):
+            async with AsyncSessionLocal() as session:
+                total_pages_result = await session.execute(
+                    select(func.count()).where(Chunk.knowledge_base_document_id == document.id)
+                )
+                total_pages = total_pages_result.scalar() or 0
+
             toc_text = ""
-            if document.table_of_contents:
-                async with AsyncSessionLocal() as session:
-                    total_pages_result = await session.execute(
-                        select(func.count()).where(Chunk.knowledge_base_document_id == document.id)
-                    )
-                    total_pages = total_pages_result.scalar() or 0
-                if total_pages > 0:
-                    toc_text = format_toc_for_llm(document.table_of_contents, total_pages)
+            if document.table_of_contents and total_pages > 0:
+                toc_text = format_toc_for_llm(document.table_of_contents, total_pages)
 
             toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
             summary_section = f"\n<summary>{document.summary}</summary>" if document.summary else ""
+            if total_pages == 0:
+                note = "This document has no content (not yet ingested or empty). The read_tool cannot be used."
+            elif toc_text:
+                note = "This is a long document. Use read_tool with the document_id and page numbers to read specific sections."
+            else:
+                note = "This is a long document. Table of contents is not available, only the summary. The read_tool cannot be used for this document."
             return dedent(
                 f"""
                 <{parent_tag}>
                     <document_id>{document.id}</document_id>
                     <name>{Path(document.virtual_path).name}</name>{summary_section}{toc_section}
-                    <note>This is a long document. Use read_tool with the document_id and page numbers to read specific sections.</note>
+                    <note>{note}</note>
                 </{parent_tag}>
                 """
             ).strip()
@@ -342,15 +348,20 @@ class ChatService:
 
         # 1. Attachments
         attachments = [document.document_id for document in chat_request.attachments]
+        has_pdf_attachments = False
         if attachments:
             async with AsyncSessionLocal.begin() as session:
                 # fetch all attachments and the current document in parallel
                 all_document_ids = attachments
-                documents = await session.scalars(
+                documents_result = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
                         KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
                         KnowledgeBaseDocumentNew.id.in_(all_document_ids),
                     )
+                )
+                documents = list(documents_result)
+                has_pdf_attachments = any(
+                    doc.is_long_document and doc.virtual_path.lower().endswith(".pdf") for doc in documents
                 )
                 # Check if each document should use summary instead of full content
                 document_parts = await asyncio.gather(
@@ -392,7 +403,13 @@ class ChatService:
                     tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools except 'read_tool' if needed for document context."
                     tool_instructions += f"After you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation.\n"
                 elif toolset == "search":
-                    tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. You may also use 'read_tool' if you need more context from attached documents.\n"
+                    tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool."
+                    tool_instructions += (
+                        " You may also use 'read_tool' if you need more context from attached PDF documents (not for search results)."
+                        if has_pdf_attachments
+                        else " Don't call any other tools."
+                    )
+                    tool_instructions += "\n"
             tool_instructions += "Do NOT stop before making a tool call."
         else:
             # No specific toolset chosen - allow read_tool for document navigation

@@ -678,8 +678,8 @@ class IngestionService:
         # Contextualized chunks have format: <context>...</context><content>...</content>
         match = re.search(r"<context>\s*(.*?)\s*</context>", contextualized_chunk, re.DOTALL)
         if match:
-            return match.group(1).strip()[:200]  # Limit length
-        return contextualized_chunk[:200]
+            return match.group(1).strip()[:1000]  # Limit length
+        return contextualized_chunk[:1000]
 
     async def _save_chunks(
         self,

@@ -3,12 +3,21 @@ from pathlib import Path
 
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.messages import ToolReturn
+from pydantic_ai.tools import ToolDefinition
 from sqlalchemy import func, select
 
 from app.agent.context import Dependencies
 from app.db.models import Chunk, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal
 from app.utils.constants import MAX_PAGES_PER_READ
+
+
+async def prepare_read_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition:
+    """Inject MAX_PAGES_PER_READ into the tool description and set pages constraints."""
+    if tool_def.description:
+        tool_def.description = tool_def.description.format(MAX_PAGES_PER_READ=MAX_PAGES_PER_READ)
+    tool_def.parameters_json_schema["properties"]["pages"]["minItems"] = 1
+    return tool_def
 
 
 async def read_tool(
@@ -26,11 +35,29 @@ async def read_tool(
     Args:
         document_id (str): The full UUID of the document from the <document_id> tag
             in the attachment. Must be a complete UUID like "53aeee92-eb12-4567-89ab-cdef01234567".
-        pages (list[int]): List of 1-indexed page numbers to read, e.g. [1, 2, 3].
+        pages (list[int]): List of 1-indexed page numbers to read (max {MAX_PAGES_PER_READ} per call).
             Check the table_of_contents to find which pages contain the section you need.
 
     Returns:
         ToolReturn: Document content as markdown text with metadata about pages returned.
+
+    Examples:
+        **Multiple calls when first read doesn't have the answer:**
+        ToC: `1. MEP [76-80]`, `2. Electrical [81-90]`, `3. Site Plan [91-95]`
+        Query: "What are the exterior lighting specs?"
+        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[76, 77, 78, 79, 80])  // Try MEP first
+        - Result doesn't mention exterior lighting
+        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[81, 82, 83, 84, 85, 86, 87, 88, 89, 90])  // Try Electrical
+        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[91, 92, 93, 94, 95])  // Try Site Plan
+        - Now you can answer or confirm it's not in the document
+
+        ToC: `3. Terms and Conditions [12-18]`
+        Query: "What are the payment terms?"
+        - read_tool(document_id="abc-123", pages=[12, 13, 14, 15, 16, 17, 18])  // Read entire section
+
+        ToC: `1. Executive Summary [1-3]`, `2. Technical Approach [8-12]`, `3. Pricing [13-18]`
+        Query: "Summarize this proposal"
+        - read_tool(document_id="abc-123", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
     """
     try:
         doc_uuid = uuid.UUID(document_id)
@@ -57,25 +84,7 @@ async def read_tool(
         )
         total_pages = total_pages_result.scalar() or 0
 
-        if total_pages == 0:
-            return ToolReturn(
-                {
-                    "found": True,
-                    "file_path": doc.virtual_path,
-                    "file_name": Path(doc.virtual_path).name,
-                    "total_pages": 0,
-                    "pages_returned": [],
-                    "error": "Document has no content (not yet ingested or empty)",
-                }
-            )
-
         query = select(Chunk).where(Chunk.knowledge_base_document_id == doc_uuid).order_by(Chunk.chunk_index)
-
-        if not pages:
-            raise ModelRetry(
-                f"You must specify which pages to read. "
-                f"Document has {total_pages} pages. Check the table_of_contents to find relevant pages."
-            )
 
         invalid_pages = [p for p in pages if p < 1 or p > total_pages]
         if invalid_pages:

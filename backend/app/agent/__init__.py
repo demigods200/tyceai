@@ -152,23 +152,6 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Call read_tool again with different pages — do NOT ask the user for permission, just do it.
             - Keep reading until you find the answer or have exhausted all relevant sections.
 
-            ## Examples
-            **Multiple calls when first read doesn't have the answer:**
-            ToC: `1. MEP [76-80]`, `2. Electrical [81-90]`, `3. Site Plan [91-95]`
-            Query: "What are the exterior lighting specs?"
-            - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[76, 77, 78, 79, 80])  // Try MEP first
-            - Result doesn't mention exterior lighting
-            - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[81, 82, 83, 84, 85, 86, 87, 88, 89, 90])  // Try Electrical
-            - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[91, 92, 93, 94, 95])  // Try Site Plan
-            - Now you can answer or confirm it's not in the document
-
-            ToC: `3. Terms and Conditions [12-18]`
-            Query: "What are the payment terms?"
-            - read_tool(document_id="abc-123", pages=[12, 13, 14, 15, 16, 17, 18])  // Read entire section
-
-            ToC: `1. Executive Summary [1-3]`, `2. Technical Approach [8-12]`, `3. Pricing [13-18]`
-            Query: "Summarize this proposal"
-            - read_tool(document_id="abc-123", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
         </read_tool>
 
         <edit_document_tool>
