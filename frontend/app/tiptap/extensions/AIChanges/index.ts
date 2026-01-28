@@ -101,7 +101,7 @@ export const AIChanges = Extension.create({
             }
 
             const range = { from: 0, to: firstChild.nodeSize }
-            console.log(`Performing replace on empty document, range: ${range}`)
+            console.log(`Performing replace on empty document, range: ${JSON.stringify(range)}`)
             chain().setMeta("preventSave", true).insertContentAt(range, node).run()
             return true
           }

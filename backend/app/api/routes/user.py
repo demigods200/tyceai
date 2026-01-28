@@ -48,7 +48,13 @@ async def get_organization_users(
         return OrganizationUsersResponse(users=[])
 
     # Get all users whose email ends with @{domain}
-    stmt = select(User).where(User.email.like(f"%@{domain}"))
+    stmt = (
+        select(User)
+        .distinct(User.email)  # DISTINCT ON (email)
+        .where(User.email.like(f"%@{domain}"))
+        .order_by(User.email, User.id)  # decides which row is kept
+    )
+
     result = await session.execute(stmt)
     users = result.scalars().all()
 
