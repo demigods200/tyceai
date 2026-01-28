@@ -52,6 +52,7 @@ type Props = {
   convertDocx?: boolean
   selectionMode: SelectionMode
   accept?: string[]
+  initialSelectedItems?: SelectedItem[]
   onPick: (items: SelectedItem[]) => void
 } & DialogProps
 
@@ -61,6 +62,7 @@ export default function KnowledgeBaseSelector({
   convertDocx,
   selectionMode,
   accept,
+  initialSelectedItems,
   ...props
 }: Props) {
   const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([])
@@ -69,6 +71,16 @@ export default function KnowledgeBaseSelector({
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("")
   const [scopeExpanded, setScopeExpanded] = useState(false)
+
+  // Initialize selectedItems from prop when dialog opens
+  useEffect(() => {
+    if (props.open && initialSelectedItems) {
+      setSelectedItems(initialSelectedItems)
+      if (initialSelectedItems.length > 0) {
+        setScopeExpanded(true)
+      }
+    }
+  }, [props.open, initialSelectedItems])
 
   const { files, isLoading } = useFileList({
     path: currentPath,

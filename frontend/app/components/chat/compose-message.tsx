@@ -39,7 +39,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 
 import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
-import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
+import KnowledgeBaseSelector, { type SelectedItem } from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL, getDriveName } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
@@ -775,30 +775,52 @@ export default function ComposeMessage(props: Props) {
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
         selectionMode="both"
+        initialSelectedItems={[
+          // Convert existing attachments to SelectedItem format (only KB attachments have virtual_path and documentId)
+          ...attachments.flatMap((att): SelectedItem[] =>
+            att.virtual_path && att.documentId
+              ? [
+                  {
+                    documentId: att.documentId,
+                    path: att.virtual_path,
+                    name: att.name,
+                    isFolder: false,
+                    isLongDocument: att.isLongDocument,
+                  },
+                ]
+              : [],
+          ),
+          // Convert existing search paths to SelectedItem format
+          ...searchPaths.map(
+            (path): SelectedItem => ({
+              documentId: `folder-${path}`,
+              path: path,
+              name: path.split("/").filter(Boolean).pop() ?? path,
+              isFolder: true,
+            }),
+          ),
+        ]}
         onPick={(items) => {
           try {
             const files = items.filter((item) => !item.isFolder)
             const folders = items.filter((item) => item.isFolder)
 
-            // Add files as attachments
-            if (files.length > 0) {
-              setAttachments((old) =>
-                old.concat(
-                  files.map((file) => ({
-                    documentId: file.documentId,
-                    name: file.path.split("/").pop() ?? "",
-                    virtual_path: file.path,
-                    status: "completed" as const,
-                    isLongDocument: file.isLongDocument ?? false,
-                  })),
-                ),
+            // Replace attachments from KB (keep non-KB attachments like uploads)
+            setAttachments((old) => {
+              const nonKbAttachments = old.filter((att) => !att.virtual_path)
+              return nonKbAttachments.concat(
+                files.map((file) => ({
+                  documentId: file.documentId,
+                  name: file.path.split("/").pop() ?? "",
+                  virtual_path: file.path,
+                  status: "completed" as const,
+                  isLongDocument: file.isLongDocument ?? false,
+                })),
               )
-            }
+            })
 
-            // Add folders as search paths
-            if (folders.length > 0) {
-              setSearchPaths(folders.map((f) => f.path))
-            }
+            // Replace search paths
+            setSearchPaths(folders.map((f) => f.path))
           } catch (error) {
             console.error("Failed to process selected items from knowledge base:", error)
             toast.error("Failed to attach selected items")
