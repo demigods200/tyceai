@@ -9,7 +9,7 @@ import {
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
 import { createNodeFromContent, Editor, elementFromString, Extension, getAttributesFromExtensions } from "@tiptap/core"
-import { DOMParser, Node as PMNode, ResolvedPos } from "@tiptap/pm/model"
+import { DOMParser, Node as PMNode } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { editSupported } from "@/components/editor/tiptapExtension"
@@ -93,9 +93,15 @@ export const AIChanges = Extension.create({
 
           if (!editor.state.doc.textContent && edit.operation !== "delete") {
             // when editor is empty apply the edit to first paragraph
-            const firstParagraph = editor.state.doc.nodeAt(1)!
-            console.log(`Performing replace on empty document`)
-            const range = { from: 1, to: 1 + firstParagraph.nodeSize }
+            const firstChild = editor.state.doc.firstChild
+            if (!firstChild) {
+              console.log("Performing operation on truly empty document")
+              chain().setMeta("preventSave", true).insertContentAt(0, node).run()
+              return true
+            }
+
+            const range = { from: 0, to: firstChild.nodeSize }
+            console.log(`Performing replace on empty document, range: ${JSON.stringify(range)}`)
             chain().setMeta("preventSave", true).insertContentAt(range, node).run()
             return true
           }

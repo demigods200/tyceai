@@ -12,6 +12,7 @@
     /* default tab size of word */
     tab-size: 0.5in;
     pointer-events: auto;
+    scroll-behavior: smooth;
 
     user-select: text;
     -webkit-user-select: text;
@@ -267,6 +268,26 @@
 
     li p:has(.ProseMirror-trailingBreak):has(~ .node-AIEdit) {
       display: none;
+    }
+
+    li[style*="--color"]::marker {
+      color: var(--color);
+    }
+
+    li[style*="--font-size"]::marker {
+      font-size: var(--font-size);
+    }
+
+    li[style*="--font-family"]::marker {
+      font-family: var(--font-family);
+    }
+
+    li[style*="--font-weight"]::marker {
+      font-weight: var(--font-weight);
+    }
+
+    li[style*="--font-style"]::marker {
+      font-style: var(--font-style);
     }
 
     /* Node highlighting for node_ids from search citations */

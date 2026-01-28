@@ -302,6 +302,7 @@ class ChatService:
         document_path, document_bytes = await self.kb_service.get_document_content(
             user_id=uuid.UUID(self.current_user.id),
             document_id=str(chat_request.document_id),
+            user_email=self.current_user.email,
         )
         if not document_bytes:
             document_bytes = b""

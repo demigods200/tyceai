@@ -10,12 +10,15 @@ import {
   IconEdit,
   IconLoader2,
   IconTrash,
+  IconUsers,
 } from "@tabler/icons-react"
 
+import { getParentPath } from "@/lib/fileUtils"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
+import ManageAccessDialog from "./manage-access-dialog"
 import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
 
@@ -29,6 +32,10 @@ export function FileActions({ file, path, onDelete }: Props) {
   const { download, isDownloading } = useDownloadFile()
   const [open, setOpen] = useState(false)
   const { handleDelete } = useFileOperations(path)
+
+  // Extract parent folder path from file's actual path instead of URL path
+  // This ensures rename works correctly even from search results
+  const parentPath = getParentPath(file.path)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -49,7 +56,7 @@ export function FileActions({ file, path, onDelete }: Props) {
         <RenameDialog
           documentId={file.documentId}
           currentName={file.name}
-          currentPath={path}
+          currentPath={parentPath}
           isFolder={file.isFolder}
           onPopoverClose={() => setOpen(false)}>
           <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
@@ -63,11 +70,17 @@ export function FileActions({ file, path, onDelete }: Props) {
             Move
           </Button>
         </MoveSelector>
+        <ManageAccessDialog path={path} filePath={file.path} onPopoverClose={() => setOpen(false)}>
+          <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
+            <IconUsers />
+            Manage Access
+          </Button>
+        </ManageAccessDialog>
         {!file.isFolder && (
           <CopyDialog
             documentId={file.documentId}
             currentName={file.name}
-            currentPath={path}
+            currentPath={parentPath}
             onPopoverClose={() => setOpen(false)}>
             <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
               <IconCopy />

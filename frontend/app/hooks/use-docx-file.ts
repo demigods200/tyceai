@@ -27,7 +27,7 @@ export default function useDocxFile(props: Props) {
       const documentMeta = await uploadDocument(file, fileLocation)
       // Delete the original .docx file after successful conversion
       await deleteDocumentById(documentId)
-      await queryClient.invalidateQueries({ queryKey: ["files", filePath.split("/").slice(0, -1)] })
+      await queryClient.invalidateQueries({ queryKey: ["files"] })
       props.callback(documentMeta.id)
     },
   })

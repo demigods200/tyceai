@@ -131,6 +131,7 @@ tool_prompt = f"""
     - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document.
     - You can think and plan between tool calls to decide on the next edit based on the updated document state
     - Use `valid_node_ids` from the previous tool response to reference newly created nodes in subsequent edits
+    - Note that a single `content` can generate a list of nodes (i.e. a Fragment), do that when you are generating consecutive content instead of doing multiple tool calls.
 
     Args:
         document_id (str | None): The ID of the document to edit, in UUID format.
@@ -182,6 +183,7 @@ def edit_document_tool(
 ):
     doc = ctx.deps.document
     if doc is None:
+        logger.warning(f"Cannot call the edit tool without a {CURRENT_DOCUMENT} tag.")
         return ToolDenied(f"Cannot call the edit tool without a {CURRENT_DOCUMENT} tag.")
 
     try:

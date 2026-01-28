@@ -53,7 +53,7 @@ test.describe("Editor - Master Document Validation", () => {
       const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
 
       // Open new document and import file
-      await documentsPage.navigate()
+      await documentsPage.navigatePersonalDocuments()
       await documentsPage.sidebar.openNewDocument()
       await editorPage.waitForPageLoad()
       await editorPage.editor.click()
@@ -81,7 +81,7 @@ test.describe("Editor - Master Document Validation", () => {
     const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
 
     // Open new document and import file
-    await documentsPage.navigate()
+    await documentsPage.navigatePersonalDocuments()
     await documentsPage.sidebar.openNewDocument()
     await editorPage.waitForPageLoad()
     await editorPage.editor.click()

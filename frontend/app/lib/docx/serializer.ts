@@ -31,7 +31,7 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
   if (parent?.type.name === "listItem") {
     ;({ lineSpacing, beforeSpacing, afterSpacing } = parent.attrs)
     leftIndent = new Unit(parent.attrs.absoluteLeftIndent)
-    firstLineIndent = new Unit(parent.attrs.firstLineIndent ?? cmToPoints(0.5))
+    firstLineIndent = new Unit(-(parent.attrs.firstLineIndent ?? cmToPoints(0.5)))
   }
 
   return {
@@ -68,13 +68,12 @@ async function handleList(state: DocxSerializerStateAsync, node: Node, _parent: 
   }
 
   if (!state.currentNumbering) {
-    state.currentNumbering = { reference: node.attrs.id, level: 0 }
+    state.currentNumbering = { reference: node.attrs.ref, level: 0 }
   } else {
     let { reference, level } = state.currentNumbering
-    const newRef = state.numbering.find((num) => num.reference === node.attrs.id)
-    if (newRef) {
-      reference = newRef.reference
-      // level = 0
+    if (reference !== node.attrs.ref) {
+      reference = node.attrs.ref
+      level = -1
     }
     state.currentNumbering = { reference, level: level + 1 }
   }
@@ -183,10 +182,13 @@ export default async function exportToDocx(content: Node) {
       return new Uint8Array(arrayBuffer)
     },
   })
+  const numbering = createNumbering(content)
+  // @ts-expect-error set numbering config
+  state.numbering = numbering.config
   await state.renderContent(content)
   const doc = new Document({
     footnotes: state.footnotes,
-    numbering: createNumbering(content),
+    numbering,
     styles: {
       default: {
         document: {

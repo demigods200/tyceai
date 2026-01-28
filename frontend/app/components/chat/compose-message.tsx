@@ -40,8 +40,9 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
+import SearchSelector from "@/components/file-manager/search-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL, getDriveName } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -201,6 +202,11 @@ export default function ComposeMessage(props: Props) {
   // Handle page mode changes
   useEffect(() => {
     if (!editMessage) {
+      // Don't turn off document context if Generate (edit tool) is ON
+      const currentTools = useComposeStore.getState().tools
+      if (currentTools.includes("edit")) {
+        return
+      }
       setAddDocumentContext(pageMode === "both")
     }
   }, [pageMode, editMessage])
@@ -394,7 +400,7 @@ export default function ComposeMessage(props: Props) {
                 Quote
               </Button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-xl editor-ui">
+            <TooltipContent className="max-w-xl editor-ui max-h-[50dvh] overflow-auto">
               <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
             </TooltipContent>
           </Tooltip>
@@ -422,6 +428,8 @@ export default function ComposeMessage(props: Props) {
             className="size-6"
             onClick={() => {
               setAddDocumentContext(false)
+              // Disable Generate since it requires document context
+              setTools((prev) => prev.filter((t) => t !== "edit"))
             }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>
@@ -442,15 +450,21 @@ export default function ComposeMessage(props: Props) {
                   : `Searching in ${searchPaths.length} folders`}
               </Button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-xs">
-              <div className="text-sm">
-                <div className="font-medium mb-1">Search folders:</div>
-                {searchPaths.map((path, index) => (
-                  <div key={index} className="text-xs text-gray-600">
-                    {path.startsWith("documents/") ? path.slice(10) : path}
-                  </div>
-                ))}
-              </div>
+            <TooltipContent className="max-w-md">
+              <ul className="text-sm space-y-0.5">
+                {searchPaths.map((path, index) => {
+                  const parts = path.split("/").filter(Boolean)
+                  if (parts.length > 0) {
+                    parts[0] = getDriveName(parts[0])
+                  }
+                  return (
+                    <li key={index} className="text-xs text-gray-600 flex gap-1.5">
+                      <span className="text-gray-400">•</span>
+                      {parts.join(" / ") || "All"}
+                    </li>
+                  )
+                })}
+              </ul>
             </TooltipContent>
           </Tooltip>
 
@@ -796,25 +810,11 @@ export default function ComposeMessage(props: Props) {
         />
       )}
       <KnowledgeBaseSelector
-        open={picker === "knowledge-base" || picker === "search-path"}
+        open={picker === "knowledge-base"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        selectionMode={picker === "knowledge-base" ? "files" : "folders"}
-        onPick={async (selectedFiles, selectedPaths, meta) => {
-          if (meta?.kind === "folders") {
-            if (selectedPaths?.length === 0) {
-              return
-            }
-            setTools((old) => {
-              if (mode === "manual") {
-                return old.includes("search") ? [] : ["search"]
-              }
-              // agent mode: toggle search on/off
-              return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
-            })
-            setSearchPaths(selectedPaths ?? [])
-            return
-          }
+        selectionMode="files"
+        onPick={async (selectedFiles) => {
           try {
             setAttachments((old) =>
               old.concat(
@@ -832,6 +832,23 @@ export default function ComposeMessage(props: Props) {
             console.error("Failed to download documents from knowledge base:", error)
             toast.error("Failed to attach document")
           }
+        }}
+      />
+      <SearchSelector
+        open={picker === "search-path"}
+        onOpenChange={(open) => !open && setPicker(undefined)}
+        onPick={(selectedPaths) => {
+          if (selectedPaths.length === 0) {
+            return
+          }
+          setTools((old) => {
+            if (mode === "manual") {
+              return old.includes("search") ? [] : ["search"]
+            }
+            // agent mode: toggle search on/off
+            return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
+          })
+          setSearchPaths(selectedPaths)
         }}
       />
     </div>

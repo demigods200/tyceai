@@ -48,7 +48,7 @@ export default function BubbleMenu() {
         }
         return true
       }}>
-      <div className="bg-neutral-100 rounded-lg z-50">
+      <div className="relative bg-neutral-100 rounded-lg z-50">
         <Button
           variant="outline"
           size="sm"

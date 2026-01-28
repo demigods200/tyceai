@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew, Organization
+from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew, Organization, User
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
@@ -72,7 +72,7 @@ class KnowledgeBaseService:
         self.final_doc_limit = final_doc_limit
 
     async def get_or_create_organization(
-        self, session: AsyncSession, user_id: UUID, user_email: str
+        self, session: AsyncSession, user_id: UUID, user_email: str | None = None
     ) -> Organization | None:
         """
         Get or auto-create organization for user's domain.
@@ -82,6 +82,13 @@ class KnowledgeBaseService:
         - User has public email domain (gmail.com, outlook.com, etc.)
         - User has invalid/missing email
         """
+
+        if not user_email:
+            user = await session.scalar(select(User).where(User.id == user_id))
+            if not user:
+                return None
+            user_email = user.email
+
         # BLOCK: Don't create org for public email domains
         if is_public_email_domain(user_email):
             logger.info(f"Skipping org creation for public email domain: {user_email}")
@@ -593,7 +600,7 @@ class KnowledgeBaseService:
     ) -> None:
         """Create all folders in the path recursively, including the target folder."""
         # Check if path is under documents or shared-drives
-        is_shared_drive = target_path.startswith("shared-drives/")
+
         is_documents = (
             target_path.startswith(S3Folder.DOCUMENTS.value)
             or target_path == S3Folder.DOCUMENTS.value
@@ -610,6 +617,7 @@ class KnowledgeBaseService:
             target_path += "/"
 
         path_obj = Path(target_path.rstrip("/"))
+        is_shared_drive = target_path.startswith(KBVirtualPath.SHARED_DRIVES)
 
         # Safety check: ensure the path is actually under documents or shared-drives folder
         if not (is_shared_drive or path_obj.is_relative_to(S3Folder.DOCUMENTS.value)):
@@ -900,7 +908,7 @@ class KnowledgeBaseService:
         return """
         SELECT *
         FROM knowledge_base_document_new
-        WHERE user_id = :user_id
+        WHERE (user_id = :user_id OR organization_id = :organization_id)
             AND ingestion_status = 'success'
             AND RIGHT(knowledge_base_document_new.virtual_path, 1) != '/'
             AND (
@@ -1030,6 +1038,8 @@ class KnowledgeBaseService:
 
         hybrid_query = text(self._build_hybrid_search_query())
         fts_query = self._build_fts_query(query)
+        org = await self.get_or_create_organization(session, user_id)
+        organization_id = org.id if org else None
         chunks_result = await session.execute(
             hybrid_query,
             {
@@ -1038,6 +1048,7 @@ class KnowledgeBaseService:
                 "query_embedding": query_embedding,
                 "k": self.k,
                 "user_id": user_id,
+                "organization_id": organization_id,
                 "chunks_limit": chunks_limit,
                 "final_doc_limit": self.final_doc_limit,
                 "path_prefixes": [(p + "%") for p in path_prefixes],
@@ -1133,12 +1144,30 @@ class KnowledgeBaseService:
         """
         # Determine drive type from path prefix
         is_shared_drive = path and path.startswith("shared-drives")
+        is_root_level = not path  # Root level (empty/None): show all drives user can access
 
         # Base access control
         conditions = []
 
-        if is_shared_drive:
+        if is_root_level:
+            # Root level: include both personal AND shared drives
+            # Personal documents condition
+            personal_condition = (KnowledgeBaseDocumentNew.organization_id.is_(None)) & (
+                KnowledgeBaseDocumentNew.user_id == user_id
+            )
+            conditions.append(personal_condition)
+
+            # Shared drives condition (if user has org)
+            if user_email:
+                user_org = await self.get_or_create_organization(session, user_id, user_email)
+                if user_org:
+                    shared_condition = KnowledgeBaseDocumentNew.organization_id == user_org.id
+                    conditions.append(shared_condition)
+
+        elif is_shared_drive:
             # Shared Drives: shared drives in user's organization (organization_id IS NOT NULL)
+            if not user_email:
+                return [], False
             user_org = await self.get_or_create_organization(session, user_id, user_email)
             if user_org:
                 conditions.append((KnowledgeBaseDocumentNew.organization_id == user_org.id))
@@ -1153,7 +1182,8 @@ class KnowledgeBaseService:
 
         stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
-        if path:
+        # Only apply path filtering if path is provided and not at root level
+        if path and not is_root_level:
             stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{re.escape(str(Path(path)))}/"))
             if depth:
                 depth += path.count("/")
@@ -1360,7 +1390,12 @@ class KnowledgeBaseService:
         user_email: str | None = None,
     ):
         """
-        Only updates the virtual_path in the database - S3 key stays the same since it's based on document ID.
+        Updates the virtual_path, organization_id, and user_id in the database when moving documents/folders.
+        S3 key stays the same since it's based on document ID.
+
+        Handles cross-drive moves (Personal <-> Shared Drives):
+        - Personal → Shared: Sets organization_id, keeps original user_id as owner for audit trail
+        - Shared → Personal: Removes organization_id, transfers ownership to current user (sets user_id)
         """
         # 1. First, get the document to check if it exists and get current info
         access_condition = await self._build_access_condition(session, user_id, user_email)
@@ -1381,6 +1416,40 @@ class KnowledgeBaseService:
             if not new_filename or not Path(new_filename).stem:
                 raise HTTPException(status_code=400, detail="New path must include a filename.")
 
+        # 3. Determine if moving between drives and calculate new organization_id and user_id
+        old_path = document.virtual_path
+        is_old_shared = old_path.startswith("shared-drives/")
+        is_new_shared = new_virtual_path.startswith("shared-drives/")
+
+        new_organization_id = document.organization_id  # Default: keep existing org_id
+        new_user_id = document.user_id  # Default: keep existing user_id
+
+        # Cross-drive move detected
+        if is_old_shared != is_new_shared:
+            if is_new_shared:
+                # Moving from Personal to Shared: set organization_id
+                # Keep user_id as original owner for audit trail
+                if not user_email:
+                    raise HTTPException(
+                        status_code=400, detail="User email is required to move documents to shared drives."
+                    )
+                org = await self.get_or_create_organization(session, user_id, user_email)
+                if not org:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Cannot move to shared drives. Your email domain does not support shared drives (public email domains like gmail.com are not allowed).",
+                    )
+                new_organization_id = org.id
+                logger.info(f"Moving document {document_id} from Personal to Shared (org_id: {org.id})")
+            else:
+                # Moving from Shared to Personal: remove organization_id and transfer ownership to current user
+                # This is important because personal files are accessed by user_id
+                new_organization_id = None
+                new_user_id = user_id
+                logger.info(
+                    f"Moving document {document_id} from Shared to Personal (removing org_id, new owner: {user_id})"
+                )
+
         try:
             if document.is_folder:
                 # For folders, we need to update the folder itself AND all documents inside it
@@ -1394,7 +1463,12 @@ class KnowledgeBaseService:
                 stmt_update_folder = (
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(virtual_path=new_virtual_path, updated_at=datetime.now())
+                    .values(
+                        virtual_path=new_virtual_path,
+                        organization_id=new_organization_id,
+                        user_id=new_user_id,
+                        updated_at=datetime.now(),
+                    )
                 )
                 folder_result = await session.execute(stmt_update_folder)
 
@@ -1414,6 +1488,8 @@ class KnowledgeBaseService:
                             new_virtual_path,
                             func.substring(KnowledgeBaseDocumentNew.virtual_path, len(old_folder_path) + 1),
                         ),
+                        organization_id=new_organization_id,
+                        user_id=new_user_id,
                         updated_at=datetime.now(),
                     )
                 )
@@ -1421,14 +1497,19 @@ class KnowledgeBaseService:
 
                 logger.info(
                     f"Successfully renamed folder {document_id} from '{old_folder_path}' to '{new_virtual_path}' "
-                    f"and updated {children_result.rowcount} child documents"
+                    f"(org_id: {new_organization_id}, user_id: {new_user_id}) and updated {children_result.rowcount} child documents"
                 )
             else:
                 # For files, just update the single record
                 stmt_update = (
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(virtual_path=new_virtual_path, updated_at=datetime.now())
+                    .values(
+                        virtual_path=new_virtual_path,
+                        organization_id=new_organization_id,
+                        user_id=new_user_id,
+                        updated_at=datetime.now(),
+                    )
                 )
                 update_result = await session.execute(stmt_update)
 
@@ -1436,7 +1517,8 @@ class KnowledgeBaseService:
                     raise HTTPException(status_code=404, detail="Failed to update document in database.")
 
                 logger.info(
-                    f"Successfully renamed document {document_id} from '{document.virtual_path}' to '{new_virtual_path}'"
+                    f"Successfully renamed document {document_id} from '{document.virtual_path}' to '{new_virtual_path}' "
+                    f"(org_id: {new_organization_id}, user_id: {new_user_id})"
                 )
 
         except HTTPException:
