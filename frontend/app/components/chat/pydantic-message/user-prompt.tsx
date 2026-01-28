@@ -1,12 +1,13 @@
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useWorkspace from "@/hooks/use-workspace"
-import { IconArrowForward, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
+import { IconArrowForward, IconBook, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
 import { toast } from "sonner"
 import TurndownService from "turndown"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { getDriveName } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 import ChatMarkdown from "../chat-markdown-old"
 import type { UserPromptProps } from "./types"
@@ -14,7 +15,7 @@ import type { UserPromptProps } from "./types"
 type Props = UserPromptProps
 
 export default function UserPrompt(props: Props) {
-  const { content, inline_context, document, attachments, id: message_id, document_id } = props
+  const { content, inline_context, document, attachments, search_filters, id: message_id, document_id } = props
   const { editMessage, setEditMessage } = useEditMessageState()
   const { openTab } = useWorkspace()
   const turndownService = new TurndownService()
@@ -119,6 +120,37 @@ export default function UserPrompt(props: Props) {
             </TooltipTrigger>
             <TooltipContent className="max-w-xl" side="bottom">
               <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inline_context }} />
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {search_filters && search_filters.length > 0 && (
+          <Tooltip>
+            <TooltipTrigger>
+              <div className="flex items-center gap-2 flex-1 mt-2">
+                <IconBook className="size-4" />
+                <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                  {search_filters.length === 1
+                    ? `Searching in ${search_filters[0].split("/").at(-2) || search_filters[0]}`
+                    : `Searching in ${search_filters.length} folders`}
+                </span>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-md" side="bottom">
+              <ul className="text-sm space-y-0.5">
+                {search_filters.map((path, index) => {
+                  const parts = path.split("/").filter(Boolean)
+                  if (parts.length > 0) {
+                    parts[0] = getDriveName(parts[0])
+                  }
+                  return (
+                    <li key={index} className="text-xs text-gray-600 flex gap-1.5">
+                      <span className="text-gray-400">•</span>
+                      {parts.join(" / ") || "All"}
+                    </li>
+                  )
+                })}
+              </ul>
             </TooltipContent>
           </Tooltip>
         )}
