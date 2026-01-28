@@ -32,7 +32,7 @@ from app.models.knowledge_base_document import (
 )
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
-from app.utils.documents import all_ancestor_dirs
+from app.utils.documents import all_ancestor_dirs, is_pdf_likely_too_slow, is_tc_likely_too_slow
 from app.utils.email import extract_domain, is_public_email_domain
 from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
@@ -316,6 +316,7 @@ class KnowledgeBaseService:
         except Exception as e:
             logger.warning(f"Could not get file size from S3 for {s3_key}: {e}")
 
+        is_long_document = False
         # If a DOCX file is uploaded, convert it to Tyce (.tc) format
         try:
             if Path(filename).suffix.lower() == ".docx":
@@ -334,7 +335,12 @@ class KnowledgeBaseService:
                 s3_key = self.get_document_s3_key(document_id, filename)
                 _ = bucket.put_object(Key=s3_key, Body=file_content)
                 file_size = len(file_content)  # Update file_size to reflect the converted .tc file
-
+                is_long_document = is_tc_likely_too_slow(file_content.decode("utf-8"))
+            elif Path(filename).suffix.lower() == ".pdf":
+                s3_object = bucket.Object(s3_key)
+                file_response = s3_object.get()
+                original_file_content = file_response["Body"].read()
+                is_long_document = is_pdf_likely_too_slow(original_file_content)
         except Exception as conversion_error:
             logger.error(
                 f"Failed to convert DOCX to Tyce format for '{filename}': {conversion_error}",
@@ -345,7 +351,7 @@ class KnowledgeBaseService:
         virtual_path = str(Path(virtual_path).parent / filename)  # In case the extension was changed
 
         try:
-            async with get_db_session() as session:
+            async with AsyncSessionLocal.begin() as session:
                 document = await self._save_document(
                     session=session,
                     document_id=document_id,
@@ -354,6 +360,7 @@ class KnowledgeBaseService:
                     original_file_key=original_file_key,
                     file_size=file_size,
                     user_email=user_email,
+                    is_long_document=is_long_document,
                 )
                 logger.info(f"Created document from S3: {document_id}, {virtual_path}")
                 # Ensure returned key matches what we uploaded
@@ -401,6 +408,7 @@ class KnowledgeBaseService:
         original_file_key: str | None = None,
         file_size: int | None = None,
         user_email: str | None = None,
+        is_long_document: bool = False,
     ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         s3_key = self.get_document_s3_key(document_id, virtual_path)
@@ -421,6 +429,7 @@ class KnowledgeBaseService:
             ingestion_status=IngestionStatus.pending,
             file_size=file_size,
             organization_id=organization_id,
+            is_long_document=is_long_document,
         )
 
         document_stmt = document_stmt.on_conflict_do_update(
@@ -432,6 +441,7 @@ class KnowledgeBaseService:
                 updated_at=datetime.now(),
                 file_size=document_stmt.excluded.file_size,
                 organization_id=document_stmt.excluded.organization_id,
+                is_long_document=document_stmt.excluded.is_long_document,
             ),
         ).returning(KnowledgeBaseDocumentNew.id)
 
