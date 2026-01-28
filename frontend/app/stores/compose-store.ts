@@ -120,6 +120,20 @@ export const useComposeStore = create<ComposeStore>()(
     }),
     {
       name: "tyce-compose",
+      version: 1, // remove "search" from tools since it's no longer available
+      migrate: (persistedState, version) => {
+        const state = persistedState as ComposeState
+        if (version === 0) {
+          // Migration from v0 to v1: Remove "search" from tools since it's no longer user-selectable
+          const oldTools = state.tools as unknown as string[]
+          return {
+            ...state,
+            tools: (oldTools?.filter((t) => t !== "search") ?? []) as AgentTool[],
+            searchPaths: [],
+          }
+        }
+        return state
+      },
       partialize: (state) => ({
         // Only persist completed attachments (not uploading ones)
         attachments: state.attachments.filter((a) => a.status === "completed"),

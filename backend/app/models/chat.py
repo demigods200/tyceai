@@ -47,7 +47,7 @@ class UserMessage(BaseModel):
     inline_context: str | None = None
 
     search_filters: list[str] = Field(default_factory=list)
-    toolset_choice: list[Literal["search", "edit"]] = Field(default_factory=list)
+    toolset_choice: list[Literal["edit"]] = Field(default_factory=list)
     model: Literal[
         "claude-sonnet-4-5-20250929",
         "claude-haiku-4-5-20251001",

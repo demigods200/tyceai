@@ -445,7 +445,7 @@ class ChatService:
         self,
         chat_request: UserMessage,
         context: UserContent,
-        toolset_choice: list[Literal["search", "edit"]] | None = None,
+        toolset_choice: list[Literal["edit"]] | None = None,
         long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
@@ -497,18 +497,17 @@ class ChatService:
 
         # 6. Tool instructions
         tool_instructions = ""
-        if toolset_choice:
-            for toolset in toolset_choice:
-                if toolset == "edit":
-                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools."
-                    tool_instructions += f"After you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation.\n"
-                elif toolset == "search":
-                    tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. Don't call any other tools.\n"
-            tool_instructions += "Do NOT stop before making a tool call."
+        if toolset_choice and "edit" in toolset_choice:
+            # Generate mode: MUST use edit tool, don't allow search
+            tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools."
+            tool_instructions += f"\nAfter you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation."
+            tool_instructions += "\nDo NOT stop before making a tool call."
         else:
-            # Empty list: user explicitly selected no tools
-            tool_instructions = "You must not call any tools under any circumstances! Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            # No edit tool: agent decides whether to use search tool or respond directly
+            # Edit tool is not allowed, but search tool is always available
+            tool_instructions = f"You must not call the '{edit_document_tool.__name__}' tool. Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
+            tool_instructions += f"\nYou may use the '{search_tool.__name__}' tool if user's question requires searching company documents in the knowledge base."
 
         user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
 

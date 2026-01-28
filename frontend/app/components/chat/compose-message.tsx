@@ -40,9 +40,8 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
-import SearchSelector from "@/components/file-manager/search-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL, getDriveName } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -436,51 +435,6 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
-      {tools.includes("search") && (
-        <div
-          className={cn(
-            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
-          )}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" className="px-1 h-6">
-                <IconBook />
-                {searchPaths.length === 1
-                  ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
-                  : `Searching in ${searchPaths.length} folders`}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-md">
-              <ul className="text-sm space-y-0.5">
-                {searchPaths.map((path, index) => {
-                  const parts = path.split("/").filter(Boolean)
-                  if (parts.length > 0) {
-                    parts[0] = getDriveName(parts[0])
-                  }
-                  return (
-                    <li key={index} className="text-xs text-gray-600 flex gap-1.5">
-                      <span className="text-gray-400">•</span>
-                      {parts.join(" / ") || "All"}
-                    </li>
-                  )
-                })}
-              </ul>
-            </TooltipContent>
-          </Tooltip>
-
-          <Button
-            size="icon"
-            variant="secondary"
-            className="size-6"
-            onClick={() => {
-              setTools((old) => old.filter((m) => m !== "search"))
-              setSearchPaths([])
-            }}>
-            <IconCircleXFilled className="text-[#9D9EB2]" />
-          </Button>
-        </div>
-      )}
-
       {attachments.length > 0 && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
@@ -630,36 +584,6 @@ export default function ComposeMessage(props: Props) {
               </PopoverContent>
             )}
           </Popover>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="flex">
-                <Button
-                  size="sm"
-                  id="search-toggle"
-                  variant="outline"
-                  className={cn(
-                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5",
-                    tools.includes("search") &&
-                      "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                  )}
-                  onClick={() => {
-                    if (!tools.includes("search")) {
-                      setPicker("search-path")
-                    } else {
-                      if (tools.includes("search")) {
-                        setTools((old) => old.filter((m) => m !== "search"))
-                      }
-                      setSearchPaths([])
-                    }
-                    document.getElementById("rich-compose")?.focus()
-                  }}>
-                  <IconBook />
-                  <span>Search</span>
-                </Button>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="top">Search</TooltipContent>
-          </Tooltip>
           <div className="inline-flex shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] rounded-lg">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -678,14 +602,7 @@ export default function ComposeMessage(props: Props) {
                     if (!tools.includes("edit")) {
                       setAddDocumentContext(true)
                     }
-                    setTools((old) => {
-                      if (mode === "manual") {
-                        setSearchPaths([])
-                        return old.includes("edit") ? [] : ["edit"]
-                      }
-                      // agent mode: toggle edit on/off
-                      return old.includes("edit") ? old.filter((m: AgentTool) => m !== "edit") : [...old, "edit"]
-                    })
+                    setTools((old) => (old.includes("edit") ? [] : ["edit"]))
                     document.getElementById("rich-compose")?.focus()
                   }}>
                   <IconFileTextSpark />
@@ -832,23 +749,6 @@ export default function ComposeMessage(props: Props) {
             console.error("Failed to download documents from knowledge base:", error)
             toast.error("Failed to attach document")
           }
-        }}
-      />
-      <SearchSelector
-        open={picker === "search-path"}
-        onOpenChange={(open) => !open && setPicker(undefined)}
-        onPick={(selectedPaths) => {
-          if (selectedPaths.length === 0) {
-            return
-          }
-          setTools((old) => {
-            if (mode === "manual") {
-              return old.includes("search") ? [] : ["search"]
-            }
-            // agent mode: toggle search on/off
-            return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
-          })
-          setSearchPaths(selectedPaths)
         }}
       />
     </div>
