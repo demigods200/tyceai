@@ -175,13 +175,18 @@ export function useChat() {
             const provider = errorData?.provider as string | undefined
             const apiMessage = errorData?.api_message as string | undefined
 
-            const isContextExceeded = statusCode === 400 && apiMessage?.includes("prompt is too long")
+            // "message too long" = current message/attachments too large (from truncate_history)
+            const isMessageTooLong = statusCode === 400 && apiMessage?.includes("message too long")
+            // "prompt is too long" = conversation history too long (from Anthropic API)
+            const isConversationTooLong = statusCode === 400 && apiMessage?.includes("prompt is too long")
             const isTransientError =
               statusCode === 429 || statusCode === 500 || statusCode === 503 || statusCode === 529
 
             if (statusCode && provider) {
               let errorMessage: string
-              if (isContextExceeded) {
+              if (isMessageTooLong) {
+                errorMessage = `Current message is too long (status code ${statusCode}). Try removing some attachments.`
+              } else if (isConversationTooLong) {
                 errorMessage = `The conversation is too long (status code ${statusCode}). Please start a new chat to continue.`
               } else if (isTransientError) {
                 errorMessage = `${provider} is temporarily unavailable (status code ${statusCode}). Try again in a moment.`
