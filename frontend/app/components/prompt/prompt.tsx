@@ -360,11 +360,17 @@ export default function Prompt({
               convertDocx={true}
               selectionMode="files"
               accept={["pdf", "tc"]}
-              onPick={(selectedFiles?: S3File[]) => {
-                const selectedFile = selectedFiles?.[0]
-                if (selectedFile) {
+              onPick={(items) => {
+                const selectedItem = items[0]
+                if (selectedItem) {
+                  // Convert SelectedItem to S3File-like object for compatibility
+                  const selectedFile = {
+                    documentId: selectedItem.documentId,
+                    name: selectedItem.name,
+                    path: selectedItem.path,
+                  } as S3File
                   let newState = stylePromptType
-                  if (selectedFile.name.endsWith(".pdf")) {
+                  if (selectedItem.name.endsWith(".pdf")) {
                     newState = [STYLE_FILTER.WRITING_STYLE]
                     setStylePromptType([STYLE_FILTER.WRITING_STYLE])
                   }

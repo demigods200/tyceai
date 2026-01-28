@@ -391,8 +391,8 @@ export default function TopMenu() {
         onOpenChange={setOpen}
         convertDocx
         selectionMode="files"
-        onPick={(selectedFiles) => {
-          const documentId = selectedFiles?.at(0)?.documentId
+        onPick={(items) => {
+          const documentId = items.at(0)?.documentId
           if (!documentId) {
             return
           }

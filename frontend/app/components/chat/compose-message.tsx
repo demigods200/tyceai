@@ -41,7 +41,7 @@ import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL, getDriveName } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -435,6 +435,50 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
+      {searchPaths.length > 0 && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconBook />
+                {searchPaths.length === 1
+                  ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
+                  : `Searching in ${searchPaths.length} folders`}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-md">
+              <ul className="text-sm space-y-0.5">
+                {searchPaths.map((path, index) => {
+                  const parts = path.split("/").filter(Boolean)
+                  if (parts.length > 0) {
+                    parts[0] = getDriveName(parts[0])
+                  }
+                  return (
+                    <li key={index} className="text-xs text-gray-600 flex gap-1.5">
+                      <span className="text-gray-400">•</span>
+                      {parts.join(" / ") || "All"}
+                    </li>
+                  )
+                })}
+              </ul>
+            </TooltipContent>
+          </Tooltip>
+
+          <Button
+            size="icon"
+            variant="secondary"
+            className="size-6"
+            onClick={() => {
+              setSearchPaths([])
+            }}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
+
       {attachments.length > 0 && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
@@ -730,24 +774,34 @@ export default function ComposeMessage(props: Props) {
         open={picker === "knowledge-base"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        selectionMode="files"
-        onPick={async (selectedFiles) => {
+        selectionMode="both"
+        onPick={(items) => {
           try {
-            setAttachments((old) =>
-              old.concat(
-                selectedFiles?.map((file) => ({
-                  documentId: file.documentId,
-                  name: file.path.split("/").pop() ?? "",
-                  virtual_path: file.path,
-                  status: "completed",
-                  isLongDocument: file.isLongDocument ?? false,
-                })) ?? [],
-              ),
-            )
-            return
+            const files = items.filter((item) => !item.isFolder)
+            const folders = items.filter((item) => item.isFolder)
+
+            // Add files as attachments
+            if (files.length > 0) {
+              setAttachments((old) =>
+                old.concat(
+                  files.map((file) => ({
+                    documentId: file.documentId,
+                    name: file.path.split("/").pop() ?? "",
+                    virtual_path: file.path,
+                    status: "completed" as const,
+                    isLongDocument: file.isLongDocument ?? false,
+                  })),
+                ),
+              )
+            }
+
+            // Add folders as search paths
+            if (folders.length > 0) {
+              setSearchPaths(folders.map((f) => f.path))
+            }
           } catch (error) {
-            console.error("Failed to download documents from knowledge base:", error)
-            toast.error("Failed to attach document")
+            console.error("Failed to process selected items from knowledge base:", error)
+            toast.error("Failed to attach selected items")
           }
         }}
       />
