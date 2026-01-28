@@ -395,7 +395,7 @@ class ChatService:
                 parts.append(f"<document_id>{chat_request.document_id}</document_id>")
             if chat_request.document:
                 parts.append(f"<document_path>{chat_request.document.virtual_path}</document_path>")
-            parts.append(f"<html_content>{chat_request.document_context}</html_content>")
+            parts.append(f"<content>{chat_request.document_context}</content>")
             return f"<{CURRENT_DOCUMENT.strip('<>')}>{'\n    '.join(parts)}</{CURRENT_DOCUMENT.strip('<>')}>"
 
         async with self.session_maker() as session:
@@ -432,7 +432,7 @@ class ChatService:
                 parts.append(f"<document_id>{chat_request.document_id}</document_id>")
             if chat_request.document:
                 parts.append(f"<document_path>{chat_request.document.virtual_path}</document_path>")
-            parts.append(f"<html_content>{context}</html_content>")
+            parts.append(f"<content>{context}</content>")
             return f"<{CURRENT_DOCUMENT.strip('<>')}>{'\n    '.join(parts)}</{CURRENT_DOCUMENT.strip('<>')}>"
 
     async def prepare_context_prompt(self) -> Optional[UserContent]:
