@@ -446,7 +446,7 @@ async def send_message(
                     data={
                         "status_code": 400,
                         "provider": get_provider_name(chat_request.model),
-                        "api_message": "prompt is too long",
+                        "api_message": "message too long",
                     },
                 )
                 yield sse_event(event="close")
