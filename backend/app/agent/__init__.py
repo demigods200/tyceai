@@ -108,7 +108,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
             - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
             - Use link format `[n](tyce://doc/<document_id>?name=<url_encoded_name>&chunk=<chunk_index>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
-            - Never output just `[n]`, it must be the incrementing index/number like `[1]` or `[9]` that corresponds to the `document_index` of the source document.
+            - Never output just `[n]`, citation index `n` MUST correspond to the `document_index` of the source document in the previous <searched_documents> message.
             - The inline citation should appear at the end of the sentence or paragraph where the fact/statement/excerpt was generated.
 
             <citation_example>
