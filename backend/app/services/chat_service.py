@@ -390,7 +390,13 @@ class ChatService:
             and chat_request.document.virtual_path
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
-            return chat_request.document_context or ""
+            parts: list[str] = []
+            if chat_request.document_id:
+                parts.append(f"<id>{chat_request.document_id}</id>")
+            if chat_request.document:
+                parts.append(f"<filepath>{chat_request.document.virtual_path}</filepath>")
+            parts.append(f"<html_content>{chat_request.document_context}</html_content>")
+            return f"<{CURRENT_DOCUMENT.strip('<>')}>{'\n    '.join(parts)}</{CURRENT_DOCUMENT.strip('<>')}>"
 
         async with self.session_maker() as session:
             document = await session.get(KnowledgeBaseDocumentNew, uuid.UUID(chat_request.document_id))

@@ -7,8 +7,6 @@ import { nanoid } from "nanoid"
 import { DOMParser, DOMSerializer, Fragment, Node, Schema } from "prosemirror-model"
 import { toast } from "sonner"
 
-import { CURRENT_DOCUMENT } from "./constants"
-
 function formatHTML(element: DocumentFragment | Element, level = 0) {
   let space = " ".repeat(level * 4)
   let html = ""
@@ -42,17 +40,13 @@ function formatHTML(element: DocumentFragment | Element, level = 0) {
 }
 
 export const getFormattedHTML = (editor?: Editor) => {
-  let map = CURRENT_DOCUMENT
-
   // Return dummy context with empty paragraph
   if (!editor) {
     const nodeId = nanoid(8)
-    map += `<div>
-    <p id="${nodeId}"></p>
-</div>
-    `
-    map += `</${CURRENT_DOCUMENT.slice(1)}`
-    return map
+    return `
+<div>
+  <p id="${nodeId}"></p>
+</div>`.trim()
   }
 
   const serializer = DOMSerializer.fromSchema(editor.schema)
@@ -63,9 +57,7 @@ export const getFormattedHTML = (editor?: Editor) => {
   const pageDom = serializer.serializeFragment(pageNode)
   const html = formatHTML(pageDom)
 
-  map += html
-  map += `</${CURRENT_DOCUMENT.slice(1)}`
-  return map
+  return html
 }
 
 export function findNodePosById(doc: Node, nodeId: string) {

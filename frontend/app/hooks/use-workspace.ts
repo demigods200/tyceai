@@ -138,7 +138,7 @@ export default function useWorkspace() {
   }
 
   function closeTab(tab: Tab) {
-    if (currentTab === tab) {
+    if (currentTab?.id === tab.id) {
       const index = tabs.indexOf(tab)
       const prevTab = tabs[index - 1]
       const nextTab = tabs[index + 1]
@@ -151,7 +151,7 @@ export default function useWorkspace() {
         navigateWorkspace({ documentId: null }, true)
       }
     }
-    setTabs(tabs.filter((t) => t !== tab))
+    setTabs(tabs.filter((t) => t.id !== tab.id))
   }
 
   function closeAll() {
