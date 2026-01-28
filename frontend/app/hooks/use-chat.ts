@@ -182,7 +182,7 @@ export function useChat() {
             if (statusCode && provider) {
               let errorMessage: string
               if (isContextExceeded) {
-                errorMessage = "The conversation is too long. Please start a new chat to continue."
+                errorMessage = `The conversation is too long (${statusCode}). Please start a new chat to continue.`
               } else if (isTransientError) {
                 errorMessage = `${provider} is temporarily unavailable (${statusCode}). Try again in a moment.`
               } else {
