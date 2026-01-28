@@ -163,20 +163,37 @@ export function useChat() {
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
-          let errorMessage = "Something went wrong while generating your response. Try again."
+          let error: Error
+          const defaultMessage = "Something went wrong while generating your response. Try again."
+
           try {
             const errorData = JSON.parse(message.data)
-            if (errorData?.message) {
-              errorMessage = errorData.message
+            const statusCode = errorData?.status_code as number | undefined
+            const provider = errorData?.provider as string | undefined
+            const apiMessage = errorData?.api_message as string | undefined
+
+            const isContextExceeded = statusCode === 400 && apiMessage?.includes("prompt is too long")
+            const isTransientError =
+              statusCode === 429 || statusCode === 500 || statusCode === 503 || statusCode === 529
+
+            if (statusCode && provider) {
+              let errorMessage: string
+              if (isContextExceeded) {
+                errorMessage = "The conversation is too long. Please start a new chat to continue."
+              } else if (isTransientError) {
+                errorMessage = `${provider} is temporarily unavailable (${statusCode}). Try again in a moment.`
+              } else {
+                errorMessage = `${provider} error (${statusCode}). Try again or switch to a different model.`
+              }
+              error = new ModelProviderError(errorMessage, statusCode, provider)
+            } else {
+              error = new Error(defaultMessage)
             }
           } catch (e) {
             console.error("Failed to parse error data:", e, "Raw data:", message.data)
-            errorMessage = message.data || errorMessage
+            error = new Error(defaultMessage)
           }
 
-          // Model provider errors have format: "{provider_name} had errors. Try Again or Switch to a different model."
-          const isModelProviderError = errorMessage.includes("had errors")
-          const error = isModelProviderError ? new ModelProviderError(errorMessage) : new Error(errorMessage)
           Sentry.captureException(error)
           addError(chatId, error)
         }
