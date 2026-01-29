@@ -95,6 +95,8 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - This tool will return the most relevant parts of most relevant documents based on the given user's query.
             - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
             - Results are limited by `max_chunks` (total chunks across all documents).
+            - You can use the `{FOLDER_PATH}` from {ATTACHED_FOLDERS} as the `folder_search_paths` parameter.
+
 
             ## When to Call This Tool
             - ALWAYS call this tool when user has {ATTACHED_FOLDERS} in the most recent user message
@@ -105,7 +107,6 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             ## When NOT to Call This Tool
             - User's question can be answered from information already in the chat history or from your existing knowledge.
             - No folders are attached and user hasn't asked to search the knowledge base
-            - You can use the `{FOLDER_PATH}` from {ATTACHED_FOLDERS} as the `folder_search_paths` parameter.
 
             ## Multiple Queries
             - ALWAYS use 2-4 queries to maximize search coverage. Single queries miss relevant documents.
