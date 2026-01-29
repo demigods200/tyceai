@@ -1,3 +1,4 @@
+import { usePdfLinks } from "@/hooks/use-pdf-links"
 import { usePdfPageFlash } from "@/hooks/use-pdf-page-flash"
 import useRename from "@/hooks/use-rename"
 import { useWorkspaceStore } from "@/stores/workspace-store"
@@ -9,9 +10,11 @@ export default function FilePreview() {
   useRename()
 
   const { initializeFlash } = usePdfPageFlash()
+  const { initializeLinks } = usePdfLinks()
 
   const handlePdfReady = (registry: PluginRegistry) => {
     initializeFlash(registry)
+    initializeLinks(registry)
   }
 
   const fileName = currentTab?.metadata?.virtualPath.split("/").at(-1) || "Loading..."
