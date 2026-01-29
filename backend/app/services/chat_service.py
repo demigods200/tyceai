@@ -396,7 +396,13 @@ class ChatService:
             and chat_request.document.virtual_path
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
-            return chat_request.document_context or ""
+            parts: list[str] = []
+            if chat_request.document_id:
+                parts.append(f"<document_id>{chat_request.document_id}</document_id>")
+            if chat_request.document:
+                parts.append(f"<document_path>{chat_request.document.virtual_path}</document_path>")
+            parts.append(f"<content>{chat_request.document_context}</content>")
+            return f"<{CURRENT_DOCUMENT.strip('<>')}>{'\n    '.join(parts)}</{CURRENT_DOCUMENT.strip('<>')}>"
 
         async with self.session_maker() as session:
             document = await session.get(KnowledgeBaseDocumentNew, uuid.UUID(chat_request.document_id))
@@ -427,14 +433,13 @@ class ChatService:
             return BinaryContent(data=document_bytes, media_type="application/pdf")
         else:
             context = await self.file_extraction.extract_html(upload_file)
-            return format_as_xml(
-                {
-                    "id": chat_request.document_id,
-                    "filepath": chat_request.document.virtual_path if chat_request.document else None,
-                    "html_content": context,
-                },
-                root_tag=CURRENT_DOCUMENT,
-            )
+            parts: list[str] = []
+            if chat_request.document_id:
+                parts.append(f"<document_id>{chat_request.document_id}</document_id>")
+            if chat_request.document:
+                parts.append(f"<document_path>{chat_request.document.virtual_path}</document_path>")
+            parts.append(f"<content>{context}</content>")
+            return f"<{CURRENT_DOCUMENT.strip('<>')}>{'\n    '.join(parts)}</{CURRENT_DOCUMENT.strip('<>')}>"
 
     async def prepare_context_prompt(self) -> Optional[UserContent]:
         async with AsyncSessionLocal.begin() as session:
