@@ -135,21 +135,27 @@ export default function KnowledgeBaseSelector({
       const exists = file.isFolder
         ? old.some((f) => f.isFolder && f.path === file.path)
         : old.some((f) => f.documentId === file.documentId)
+
+      const newItem = {
+        documentId: file.documentId,
+        path: file.path,
+        name: file.name,
+        isFolder: file.isFolder,
+        isLongDocument: file.isLongDocument,
+      }
+
+      // Single selection mode: replace selection or deselect if clicking same item
+      if (!multiple) {
+        return exists ? [] : [newItem]
+      }
+
+      // Multiple selection mode: toggle item in list
       if (exists) {
         return file.isFolder
           ? old.filter((f) => !(f.isFolder && f.path === file.path))
           : old.filter((f) => f.documentId !== file.documentId)
       }
-      return [
-        ...old,
-        {
-          documentId: file.documentId,
-          path: file.path,
-          name: file.name,
-          isFolder: file.isFolder,
-          isLongDocument: file.isLongDocument,
-        },
-      ]
+      return [...old, newItem]
     })
   }
 
@@ -410,6 +416,12 @@ export default function KnowledgeBaseSelector({
                         if (!canSelect) {
                           return
                         }
+                        // Single selection mode: just toggle selection
+                        if (!multiple) {
+                          toggleSelection(file)
+                          return
+                        }
+                        // Multiple selection mode: support shift+click and cmd+click
                         if (!e.shiftKey && !e.metaKey) {
                           toggleSelection(file)
                         }
