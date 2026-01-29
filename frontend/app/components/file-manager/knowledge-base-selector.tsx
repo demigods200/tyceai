@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import { useFileList } from "@/hooks/use-file-list"
-import { S3Folder } from "@/services/allServices"
 import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import {
@@ -124,15 +123,22 @@ export default function KnowledgeBaseSelector({
     return false
   }
 
-  const isItemSelected = (documentId: string) => {
-    return selectedItems.some((item) => item.documentId === documentId)
+  const isItemSelected = (file: { documentId: string; path: string; isFolder: boolean }) => {
+    if (file.isFolder) {
+      return selectedItems.some((item) => item.isFolder && item.path === file.path)
+    }
+    return selectedItems.some((item) => item.documentId === file.documentId)
   }
 
   const toggleSelection = (file: S3File) => {
     setSelectedItems((old) => {
-      const exists = old.some((f) => f.documentId === file.documentId)
+      const exists = file.isFolder
+        ? old.some((f) => f.isFolder && f.path === file.path)
+        : old.some((f) => f.documentId === file.documentId)
       if (exists) {
-        return old.filter((f) => f.documentId !== file.documentId)
+        return file.isFolder
+          ? old.filter((f) => !(f.isFolder && f.path === file.path))
+          : old.filter((f) => f.documentId !== file.documentId)
       }
       return [
         ...old,
@@ -372,7 +378,7 @@ export default function KnowledgeBaseSelector({
                       key={file.documentId}
                       className={cn(
                         "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                        isItemSelected(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                        isItemSelected(file) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                         // Only grey out files that don't match the accept filter (folders are always navigable)
                         !file.isFolder && !isAccepted && "opacity-50",
                       )}
