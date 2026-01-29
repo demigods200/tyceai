@@ -12,6 +12,15 @@ export default function FilePreview() {
 
   const handlePdfReady = (registry: PluginRegistry) => {
     initializeFlash(registry)
+
+    // EmbedPDF disables links if you disable the annotation. This hides the UI for annotations
+    const container = document.querySelector("embedpdf-container")
+    const shadowRoot = container?.shadowRoot
+    if (shadowRoot) {
+      const style = document.createElement("style")
+      style.textContent = `[data-epdf-cat="mode"] { display: none !important; }`
+      shadowRoot.appendChild(style)
+    }
   }
 
   const fileName = currentTab?.metadata?.virtualPath.split("/").at(-1) || "Loading..."
@@ -36,15 +45,7 @@ export default function FilePreview() {
             src: url,
             tabBar: "never",
             theme: { preference: "light" },
-            disabledCategories: [
-              "annotation",
-              "redaction",
-              "spread",
-              "scroll",
-              "panel-comment",
-              "document-open",
-              "document-close",
-            ],
+            disabledCategories: ["redaction", "spread", "scroll", "panel-comment", "document-open", "document-close"],
           }}
           className="h-full w-full"
           onReady={handlePdfReady}
