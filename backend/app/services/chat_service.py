@@ -515,12 +515,15 @@ class ChatService:
         if toolset_choice and "edit" in toolset_choice:
             # Generate mode: MUST use edit tool, don't allow search
             tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}."
-            tool_instructions += "Don't call the '{search_tool.__name__}' tool."
+            tool_instructions += (
+                "You could only do calls to '{search_tool.__name__}' tool if you are very sure you need to."
+            )
             tool_instructions += f"\nAfter you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation."
             tool_instructions += "\nDo NOT stop before making a tool call."
         else:
             # No edit tool: agent decides whether to use search tool or respond directly
-            tool_instructions = f"You must not call the '{edit_document_tool.__name__}' tool. Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            tool_instructions = f"You must not call the '{edit_document_tool.__name__}' tool."
+            tool_instructions += "Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
 
         user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
