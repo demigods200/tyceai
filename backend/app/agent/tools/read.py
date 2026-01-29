@@ -35,7 +35,7 @@ async def read_tool(
     Args:
         document_id (str): The full UUID of the document from the <document_id> tag
             in the attachment. Must be a complete UUID like "53aeee92-eb12-4567-89ab-cdef01234567".
-        pages (list[int]): List of 1-indexed page numbers to read (max {MAX_PAGES_PER_READ} per call).
+        pages (list[int]): List of 1-indexed page numbers to read (max {MAX_PAGES_PER_READ} per call). Must not be empty.
             Check the table_of_contents to find which pages contain the section you need.
 
     Returns:
@@ -114,12 +114,10 @@ async def read_tool(
         # Return everything in the dict - do NOT use content=[] as it becomes a UserPromptPart
         return ToolReturn(
             {
-                "found": True,
                 "file_path": doc.virtual_path,
                 "file_name": Path(doc.virtual_path).name,
                 "total_pages": total_pages,
                 "pages_returned": pages_returned,
                 "content": full_content,
-                "next_action": "If this doesn't answer the query, immediately call read_tool again with different pages. Do NOT ask permission.",
             }
         )
