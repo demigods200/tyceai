@@ -31,7 +31,7 @@ function formatPath(path: string, maxLength: number = 40): string {
 }
 
 export default function SearchToolCall({ isLast, args, tool_name }: CommonProps & ToolCallPart) {
-  const search_filters = (args?.paths ?? []).filter(Boolean)
+  const search_filters = (args?.folder_search_paths ?? []).filter(Boolean)
   return (
     <div
       data-testid="knowledge-tool-message"

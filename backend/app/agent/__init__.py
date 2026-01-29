@@ -16,6 +16,7 @@ from app.utils.constants import (
     ATTACHMENT,
     CONTEXT_PROMPT,
     CURRENT_DOCUMENT,
+    FOLDER_PATH,
     TEMPLATE_DOCUMENT,
     USER_INSTRUCTIONS,
 )
@@ -104,6 +105,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             ## When NOT to Call This Tool
             - User's question can be answered from information already in the chat history or from your existing knowledge.
             - No folders are attached and user hasn't asked to search the knowledge base
+            - You can use the `{FOLDER_PATH}` from {ATTACHED_FOLDERS} as the `folder_search_paths` parameter.
 
             ## Multiple Queries
             - ALWAYS use 2-4 queries to maximize search coverage. Single queries miss relevant documents.

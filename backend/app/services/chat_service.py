@@ -32,6 +32,7 @@ from app.utils.constants import (
     ATTACHED_FOLDERS,
     CONTEXT_PROMPT,
     CURRENT_DOCUMENT,
+    FOLDER_PATH,
     TOOL_USE_INSTRUCTIONS,
     USER_INSTRUCTIONS,
 )
@@ -508,7 +509,7 @@ class ChatService:
             folders_context = format_as_xml(
                 chat_request.search_filters,
                 root_tag=ATTACHED_FOLDERS.strip("<>"),
-                item_tag="folder_path",
+                item_tag=FOLDER_PATH.strip("<>"),
             )
             user_contents.append(folders_context)
 

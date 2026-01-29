@@ -5,16 +5,16 @@ from pydantic_ai import RunContext
 from app.agent.context import Dependencies
 from app.models.knowledge_base_document import SearchedDocument, SearchedDocumentsResult
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.constants import ATTACHED_FOLDERS, FOLDER_PATH
+from app.utils.logger import logger
 
-
-async def search_tool(ctx: RunContext[Dependencies], queries: list[str], max_chunks: int, paths: list[str]):
-    """
+search_tool_prompt = f"""
     Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc.
 
     When to call this tool:
-    - ALWAYS call when user has <attached_folders> in the most recent user message, search those folder to answer their questions
+    - ALWAYS call when user has {ATTACHED_FOLDERS} in the most recent user message, search those folder to answer their questions
     - Call when user explicitly asks to "search" or "find" documents
-    - Call when you need additional information from documents and <attached_folders> were mentioned in conversation
+    - Call when you need additional information from documents and {ATTACHED_FOLDERS} were mentioned in conversation
 
     When NOT to call:
     - User's question can be answered from chat history or your existing knowledge
@@ -33,14 +33,22 @@ async def search_tool(ctx: RunContext[Dependencies], queries: list[str], max_chu
     Args:
         queries (list[str]): A list of query texts to search for in the knowledge base. These are based on user's messages from the chat thread/history about the project. The first part of each query should be a summary in full sentences which is used in semantic search, and second part is one sentence on a new line should be a list of keywords which is used in keyword search. Keywords should be related to the content we are searching for. The query text must be 4 sentences maximum. Just plain text, no markdown. The number of queries should be minimum 2 and maximum 4, and should cover the search topic from different angles. This query should only contain the DESCRIPTION of the query and no other filler text because it would be convert to embedding for semantic search and also would be used in keyword / full-text search, for example query can be 'Corporate NDA Contracts with large corporations in North America, can include templates of contracts, actual contracts and can be signed contracts. Keywords: NDA, MSA, master-service agreement, non-disclosure agreement, template, North America', and shouldn't include things like 'We are looking for X...' or 'query should contain Y...'.
         max_chunks (int): The maximum total number of chunks to return across all documents. Default to 40 for most queries. Use 40-60 for broad or complex queries requiring comprehensive results. Use 20-40 for simple or narrow queries.
-        paths (list[str]): List of folder paths to search in the knowledge base. Choose from folders attached in the conversation (indicated by <attached_folders> tag) or use empty list [] to search all documents. Examples: ["Sales/Q1/", "Marketing/"], or [] for all.
-    """
+        folder_search_paths (list[str]): List of folder paths to search in the knowledge base. Use the `{FOLDER_PATH}` values from {ATTACHED_FOLDERS} in the conversation. Pass empty list [] to search all documents. Examples: ["Sales/Q1/", "Marketing/"], or [] for all.
+"""
+
+
+async def search_tool(
+    ctx: RunContext[Dependencies], queries: list[str], max_chunks: int, folder_search_paths: list[str]
+):
+    logger.info(
+        f"Searching for documents with queries: {queries}, max_chunks: {max_chunks}, folder_search_paths: {folder_search_paths}"
+    )
     service = KnowledgeBaseService()
     result = await service.search_documents(
         user_id=uuid.UUID(ctx.deps.user_id),
         queries=queries,
         max_chunks=max_chunks,
-        path_prefixes=paths,
+        path_prefixes=folder_search_paths,
     )
 
     searched_documents = [
@@ -54,5 +62,9 @@ async def search_tool(ctx: RunContext[Dependencies], queries: list[str], max_chu
         )
         for i, doc in enumerate(result.documents)
     ]
+    logger.info(f"Searched documents: {searched_documents}")
 
     return SearchedDocumentsResult(searched_documents=searched_documents)
+
+
+search_tool.__doc__ = search_tool_prompt  # docstring couldn't accept f-strings, so assign manually...

@@ -30,6 +30,7 @@ ID_TARGET_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "blockquote"
 
 # prompt related "keywords", when used in prompts should be wrapped in single quotes to signify a keyword
 ATTACHED_FOLDERS = "<attached_folders>"
+FOLDER_PATH = "<folder_path>"
 USER_INSTRUCTIONS = "<user_instructions>"
 TOOL_USE_INSTRUCTIONS = "<tool_use_instructions>"
 CURRENT_DOCUMENT = "<current_document>"  # opened in active tab
