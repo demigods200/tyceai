@@ -28,7 +28,13 @@ from app.models.chat import Attachment, UserMessage
 from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse
 from app.services.file_extraction_service import FileExtraction
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, TOOL_USE_INSTRUCTIONS, USER_INSTRUCTIONS
+from app.utils.constants import (
+    ATTACHED_FOLDERS,
+    CONTEXT_PROMPT,
+    CURRENT_DOCUMENT,
+    TOOL_USE_INSTRUCTIONS,
+    USER_INSTRUCTIONS,
+)
 from app.utils.documents import image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
@@ -492,22 +498,30 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
-        # 5. User message
+        # 5. Folder context (if user attached folders)
+        if chat_request.search_filters:
+            folders_context = format_as_xml(
+                chat_request.search_filters,
+                root_tag=ATTACHED_FOLDERS.strip("<>"),
+                item_tag="folder_path",
+            )
+            user_contents.append(folders_context)
+
+        # 6. User message
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
-        # 6. Tool instructions
+        # 7. Tool instructions
         tool_instructions = ""
         if toolset_choice and "edit" in toolset_choice:
             # Generate mode: MUST use edit tool, don't allow search
-            tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools."
+            tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}."
+            tool_instructions += "Don't call the '{search_tool.__name__}' tool."
             tool_instructions += f"\nAfter you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation."
             tool_instructions += "\nDo NOT stop before making a tool call."
         else:
             # No edit tool: agent decides whether to use search tool or respond directly
-            # Edit tool is not allowed, but search tool is always available
             tool_instructions = f"You must not call the '{edit_document_tool.__name__}' tool. Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
-            tool_instructions += f"\nYou may use the '{search_tool.__name__}' tool if user's question requires searching company documents in the knowledge base."
 
         user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
 

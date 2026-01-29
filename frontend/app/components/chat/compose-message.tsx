@@ -341,6 +341,7 @@ export default function ComposeMessage(props: Props) {
 
     setMessage("")
     setAttachments([])
+    setSearchPaths([])
     setEditMessage(null)
     setInlineContext(undefined)
   }
