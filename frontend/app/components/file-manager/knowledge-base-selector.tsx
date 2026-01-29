@@ -7,14 +7,11 @@ import {
   IconAlertCircle,
   IconArrowDown,
   IconArrowUp,
-  IconChevronDown,
   IconChevronsRight,
-  IconChevronUp,
   IconDots,
   IconFolder,
   IconHome,
   IconLoader2,
-  IconPaperclip,
   IconRefresh,
   IconSearch,
   IconUsers,
@@ -28,7 +25,6 @@ import { debounce } from "@/lib/functions"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -69,15 +65,11 @@ export default function KnowledgeBaseSelector({
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("")
-  const [scopeExpanded, setScopeExpanded] = useState(false)
 
   // Initialize selectedItems from prop when dialog opens
   useEffect(() => {
     if (props.open && initialSelectedItems) {
       setSelectedItems(initialSelectedItems)
-      if (initialSelectedItems.length > 0) {
-        setScopeExpanded(true)
-      }
     }
   }, [props.open, initialSelectedItems])
 
@@ -111,7 +103,6 @@ export default function KnowledgeBaseSelector({
       setCurrentPath([])
       setSearchQuery("")
       setDebouncedSearchQuery("")
-      setScopeExpanded(false)
     }
     props.onOpenChange?.(open)
   }
@@ -167,15 +158,6 @@ export default function KnowledgeBaseSelector({
     return parts.join(" / ") || "All"
   }
 
-  const getSelectionSummary = () => {
-    const fileCount = selectedItems.filter((item) => !item.isFolder).length
-    const folderCount = selectedItems.filter((item) => item.isFolder).length
-    const parts: string[] = []
-    if (fileCount > 0) parts.push(`${fileCount} file${fileCount !== 1 ? "s" : ""}`)
-    if (folderCount > 0) parts.push(`${folderCount} folder${folderCount !== 1 ? "s" : ""}`)
-    return parts.length > 0 ? parts.join(", ") : "No items selected"
-  }
-
   return (
     <Dialog {...props} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5/6 lg:max-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
@@ -215,59 +197,7 @@ export default function KnowledgeBaseSelector({
             )}
           </div>
 
-          <Collapsible open={scopeExpanded} onOpenChange={setScopeExpanded} className="mb-4">
-            <div className="flex items-center justify-between rounded-lg px-4 pt-2">
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" className="flex items-center gap-2 p-0 h-auto hover:bg-transparent">
-                  <IconPaperclip className="size-5 text-[#333333]" />
-                  <span className="text-sm font-medium text-[#333333] py-1">{getSelectionSummary()}</span>
-                  {scopeExpanded ? (
-                    <IconChevronUp className="size-4 text-[#828282]" />
-                  ) : (
-                    <IconChevronDown className="size-4 text-[#828282]" />
-                  )}
-                </Button>
-              </CollapsibleTrigger>
-              {selectedItems.length > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs text-[#828282] h-auto p-1"
-                  onClick={() => setSelectedItems([])}>
-                  Reset
-                </Button>
-              )}
-            </div>
-            <CollapsibleContent>
-              <div className="max-h-[4.5rem] overflow-y-auto">
-                {selectedItems.length === 0 ? (
-                  <p className="text-sm text-[#828282] pl-11">No items selected.</p>
-                ) : (
-                  <div className="flex flex-col">
-                    {selectedItems.map((item) => (
-                      <div
-                        key={item.documentId}
-                        className="text-sm text-[#333333] pl-11 py-0.5 cursor-pointer hover:underline flex items-center gap-2"
-                        onClick={() => {
-                          const parts = item.path.split("/").filter(Boolean)
-                          parts.pop()
-                          setCurrentPath(parts)
-                        }}>
-                        {item.isFolder ? (
-                          <IconFolder className="size-4 text-primary" />
-                        ) : (
-                          <FileTypeIcon name={item.name} className="size-4" />
-                        )}
-                        {formatPathDisplay(item.path)}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-
-          <div className="flex flex-col flex-1 min-h-0 gap-3 bg-white py-4 rounded-2xl">
+          <div className="flex flex-col flex-1 min-h-0 gap-3 bg-white py-4 rounded-2xl mt-4">
             <div
               className={cn("grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[3fr_1fr_auto]")}>
               <Button
@@ -515,6 +445,56 @@ export default function KnowledgeBaseSelector({
             </ScrollArea>
           </div>
         </div>
+        {selectedItems.length > 0 && (
+          <div className="flex flex-wrap gap-2 px-4 py-3 border-t bg-white">
+            {selectedItems.map((item) => (
+              <div
+                key={item.isFolder ? `folder-${item.path}` : item.documentId}
+                className="flex items-center gap-1.5 bg-[#F6F7F8] pl-2 pr-1 py-1 rounded-lg max-w-[200px]">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex items-center gap-1.5 min-w-0 hover:underline"
+                      onClick={() => {
+                        const parts = item.path.split("/").filter(Boolean)
+                        parts.pop()
+                        setCurrentPath(parts)
+                      }}>
+                      {item.isFolder ? (
+                        <IconFolder className="size-4 text-primary shrink-0" />
+                      ) : (
+                        <FileTypeIcon name={item.name} className="size-4 shrink-0" />
+                      )}
+                      <span className="text-sm text-[#333333] truncate">{item.name}</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{formatPathDisplay(item.path)}</TooltipContent>
+                </Tooltip>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-5 min-w-5 rounded-full hover:bg-neutral-200"
+                  onClick={() => {
+                    setSelectedItems((old) =>
+                      item.isFolder
+                        ? old.filter((i) => !(i.isFolder && i.path === item.path))
+                        : old.filter((i) => i.documentId !== item.documentId),
+                    )
+                  }}>
+                  <IconX className="size-3" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs text-[#828282] h-auto px-2 py-1"
+              onClick={() => setSelectedItems([])}>
+              Clear all
+            </Button>
+          </div>
+        )}
         <DialogFooter className="p-4 border-t">
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
