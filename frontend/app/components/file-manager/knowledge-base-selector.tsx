@@ -244,7 +244,10 @@ export default function KnowledgeBaseSelector({
                       data-testid="kb-selector-file-item"
                       key={drive.documentId}
                       className={cn(
-                        "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer hover:bg-[#f2f2f2]",
+                        "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                        isItemSelected({ documentId: drive.documentId, path: `${drive.path}/`, isFolder: true })
+                          ? "bg-primary/10"
+                          : "hover:bg-[#f2f2f2]",
                       )}
                       onDoubleClick={(e) => {
                         e.preventDefault()
