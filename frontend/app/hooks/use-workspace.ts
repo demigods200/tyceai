@@ -139,7 +139,7 @@ export default function useWorkspace() {
 
   function closeTab(tab: Tab) {
     if (currentTab?.id === tab.id) {
-      const index = tabs.indexOf(tab)
+      const index = tabs.findIndex((t) => t.id === tab.id)
       const prevTab = tabs[index - 1]
       const nextTab = tabs[index + 1]
       if (nextTab) {
