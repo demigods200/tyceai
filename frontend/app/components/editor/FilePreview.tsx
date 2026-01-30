@@ -38,7 +38,7 @@ export default function FilePreview() {
 
   if (fileName?.endsWith(".pdf")) {
     return (
-      <div className="relative h-full w-full  [&_[data-epdf-cat=mode]]:!hidden">
+      <div className="relative h-full w-full">
         <PDFViewer
           key={url}
           config={{
