@@ -188,8 +188,8 @@ export default function KnowledgeBaseSelector({
                         if (file.isFolder) {
                           setSelectedFiles([])
                           setCurrentPath(file.path.split("/"))
-                        } else if (!multiple && isAccepted) {
-                          if (file.path.endsWith(".docx") && convertDocx) {
+                        } else if (isAccepted) {
+                          if (file.path.endsWith(".docx") && convertDocx && !multiple) {
                             openDocxFile({ documentId: file.documentId, filePath: file.path })
                           } else {
                             onOpenChange(false)
