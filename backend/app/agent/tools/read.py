@@ -61,11 +61,11 @@ async def read_tool(
     """
     try:
         doc_uuid = uuid.UUID(document_id)
-    except ValueError:
+    except ValueError as err:
         raise ModelRetry(
             f"Invalid document_id '{document_id}'. "
             "Use the complete UUID from the <document_id> tag in the attachment, "
-        )
+        ) from err
 
     if len(pages) > MAX_PAGES_PER_READ:
         raise ModelRetry(

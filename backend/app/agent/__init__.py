@@ -145,7 +145,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - For a specific section: read the ENTIRE section (all pages in the ToC range)
             - For general questions: read 10-15 pages covering the most relevant sections
             - For summarization/overview: read 15-20 pages across key sections
-            - For detailed analysis: don't hesitate to read 20-30+ pages if needed
+            - For detailed analysis: don't hesitate to read up to 25 pages per call (use multiple calls if needed)
 
             ## If Answer Not Found
             - DO NOT give up after one read. Check the ToC for other sections that might contain the info.
