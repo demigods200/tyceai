@@ -195,6 +195,9 @@ export default function KnowledgeBaseSelector({
                             onOpenChange(false)
                             onPick([file])
                           }
+                        } else {
+                          onOpenChange(false)
+                          onPick([file])
                         }
                         setSearchQuery("")
                         setDebouncedSearchQuery("")
