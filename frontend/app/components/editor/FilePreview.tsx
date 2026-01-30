@@ -18,7 +18,7 @@ export default function FilePreview() {
     const shadowRoot = container?.shadowRoot
     if (shadowRoot) {
       const style = document.createElement("style")
-      style.textContent = `[data-epdf-cat="mode"] { display: none !important; }`
+      style.textContent = `[data-epdf-i="mode-select-button"], [data-epdf-i="mode-tabs"] { display: none !important; }`
       shadowRoot.appendChild(style)
     }
   }
@@ -38,7 +38,7 @@ export default function FilePreview() {
 
   if (fileName?.endsWith(".pdf")) {
     return (
-      <div className="relative h-full w-full">
+      <div className="relative h-full w-full  [&_[data-epdf-cat=mode]]:!hidden">
         <PDFViewer
           key={url}
           config={{
