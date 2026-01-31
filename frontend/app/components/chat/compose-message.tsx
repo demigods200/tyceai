@@ -20,6 +20,7 @@ import {
   IconEdit,
   IconExclamationCircle,
   IconFileTextSpark,
+  IconFolder,
   IconLink,
   IconLoader2,
   IconPaperclip,
@@ -41,7 +42,7 @@ import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector, { type SelectedItem } from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL, getDriveName } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -71,7 +72,6 @@ declare global {
       tools: AgentTool[]
       mode?: AgentMode
       attachments: Attachment[]
-      searchPaths: Array<string>
     }) => Promise<void>
   }
 }
@@ -88,8 +88,12 @@ turndownService.addRule("mention", {
       element.textContent?.trim().replace(/^@/, "") ||
       ""
     const isLongDoc = element.getAttribute("data-is-long-document") === "true"
-    const params = isLongDoc ? "?isLongDocument=true" : ""
-    return `[${path}](tyce://mention/${encodeURIComponent(id)}${params})`
+    const isFolder = element.getAttribute("data-is-folder") === "true"
+    const params = new URLSearchParams()
+    if (isLongDoc) params.set("isLongDocument", "true")
+    if (isFolder) params.set("isFolder", "true")
+    const paramStr = params.toString() ? `?${params.toString()}` : ""
+    return `[${path}](tyce://mention/${encodeURIComponent(id)}${paramStr})`
   },
 })
 
@@ -122,8 +126,6 @@ export default function ComposeMessage(props: Props) {
     setMessage,
     tools,
     setTools,
-    searchPaths,
-    setSearchPaths,
     selectedModel,
     setSelectedModel,
     clearCompose,
@@ -143,20 +145,44 @@ export default function ComposeMessage(props: Props) {
 
       setMessage(DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP }))
       setTools(messageProps.toolset_choice || [])
-      if (messageProps.search_filters?.length !== 0) {
-        setSearchPaths(messageProps.search_filters || [])
-      }
 
-      // Set attachments from the message
-      if (messageProps.attachments && messageProps.attachments.length > 0) {
-        const attachmentObjects = messageProps.attachments.map((attachment) => ({
-          documentId: attachment.documentId,
-          name: attachment.name,
-          virtual_path: attachment.virtual_path,
-          status: "completed" as const,
-        }))
-        setAttachments(attachmentObjects as Attachment[])
-      }
+      // Convert file attachments
+      const fileAttachments: Attachment[] = (messageProps.attachments ?? []).map((attachment) => ({
+        type: "file" as const,
+        documentId: attachment.documentId,
+        name: attachment.name,
+        virtual_path: attachment.virtual_path,
+        status: "completed" as const,
+      }))
+
+      // Extract folder mentions from the content HTML to get real documentIds
+      // TODO: Refactor to keep the folder's documentId in the backend db instead
+      const parser = new DOMParser()
+      const doc = parser.parseFromString(html, "text/html")
+      const folderAttachments: Attachment[] = Array.from(doc.querySelectorAll('a[href^="tyce://mention/"]'))
+        .filter((a) => {
+          try {
+            const url = new URL((a as HTMLAnchorElement).href.replace("tyce://", "https://"))
+            return url.searchParams.get("isFolder") === "true"
+          } catch {
+            return false
+          }
+        })
+        .map((a) => {
+          const anchor = a as HTMLAnchorElement
+          const url = new URL(anchor.href.replace("tyce://", "https://"))
+          const documentId = decodeURIComponent(url.pathname.split("/").pop() || "")
+          const path = anchor.textContent || ""
+          return {
+            type: "folder" as const,
+            documentId,
+            name: path.split("/").filter(Boolean).pop() ?? path,
+            virtual_path: path,
+            status: "completed" as const,
+          }
+        })
+
+      setAttachments([...folderAttachments, ...fileAttachments])
 
       // Set inline context if available
       if (messageProps.inline_context) {
@@ -241,9 +267,6 @@ export default function ComposeMessage(props: Props) {
         if (storedMessage.tools) {
           setTools(storedMessage.tools)
         }
-        if (storedMessage.searchPaths) {
-          setSearchPaths(storedMessage.searchPaths)
-        }
         onSend(storedMessage)
         sessionStorage.removeItem("message")
       }, 100)
@@ -258,13 +281,7 @@ export default function ComposeMessage(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listener])
 
-  const onSend = async (args: {
-    message: string
-    tools: AgentTool[]
-    mode?: AgentMode
-    attachments: Attachment[]
-    searchPaths: Array<string>
-  }) => {
+  const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
     if (props.isLoading || attachments.some((att) => att.status === "uploading")) {
       return
     }
@@ -290,13 +307,16 @@ export default function ComposeMessage(props: Props) {
 
     // at this point chatId exists
 
+    // Split attachments into files and folders for backend
+    const fileAttachments = args.attachments.filter((a) => a.type === "file")
+    const searchPaths = args.attachments.filter((a) => a.type === "folder").map((a) => a.virtual_path)
+
     const payload: UserMessage = {
       id: crypto.randomUUID(),
       role: "user" as const,
       content: args.message,
-      attachments: args.attachments,
+      attachments: fileAttachments,
       model: selectedModel,
-      // attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
     if (addDocumentContext) {
@@ -323,17 +343,17 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    payload.search_filters = args.searchPaths
+    payload.search_filters = searchPaths
     payload.toolset_choice = args.tools
 
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
 
     posthog?.capture("send_chat_message", {
       tools_used: args.tools,
-      attachments_count: args.attachments.length,
+      attachments_count: fileAttachments.length,
       has_document_context: addDocumentContext,
       has_inline_context: !!inlineContext,
-      search_paths_count: args.searchPaths.length,
+      search_paths_count: searchPaths.length,
       mode: mode,
       model: selectedModel,
       is_edit: !!editMessage,
@@ -341,7 +361,6 @@ export default function ComposeMessage(props: Props) {
 
     setMessage("")
     setAttachments([])
-    setSearchPaths([])
     setEditMessage(null)
     setInlineContext(undefined)
   }
@@ -436,50 +455,6 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
-      {searchPaths.length > 0 && (
-        <div
-          className={cn(
-            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
-          )}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" className="px-1 h-6">
-                <IconBook />
-                {searchPaths.length === 1
-                  ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
-                  : `Searching in ${searchPaths.length} folders`}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-md">
-              <ul className="text-sm space-y-0.5">
-                {searchPaths.map((path, index) => {
-                  const parts = path.split("/").filter(Boolean)
-                  if (parts.length > 0) {
-                    parts[0] = getDriveName(parts[0])
-                  }
-                  return (
-                    <li key={index} className="text-xs text-gray-600 flex gap-1.5">
-                      <span className="text-gray-400">•</span>
-                      {parts.join(" / ") || "All"}
-                    </li>
-                  )
-                })}
-              </ul>
-            </TooltipContent>
-          </Tooltip>
-
-          <Button
-            size="icon"
-            variant="secondary"
-            className="size-6"
-            onClick={() => {
-              setSearchPaths([])
-            }}>
-            <IconCircleXFilled className="text-[#9D9EB2]" />
-          </Button>
-        </div>
-      )}
-
       {attachments.length > 0 && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
@@ -495,14 +470,22 @@ export default function ComposeMessage(props: Props) {
                     variant="ghost"
                     className="px-1 h-6 max-w-4/5 justify-start hover:bg-transparent"
                     disabled={attachment.status !== "completed"}
-                    onClick={() => openTab({ documentId: attachment.documentId, mode: "editor" })}>
-                    <FileTypeIcon name={attachment.name} />
+                    onClick={() => {
+                      if (attachment.type === "file" && attachment.documentId) {
+                        openTab({ documentId: attachment.documentId, mode: "editor" })
+                      }
+                    }}>
+                    {attachment.type === "folder" ? (
+                      <IconFolder className="size-4 text-primary shrink-0" />
+                    ) : (
+                      <FileTypeIcon name={attachment.name} />
+                    )}
                     <span className="truncate">{attachment.name}</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{attachment.name}</p>
-                  {attachment.isLongDocument && (
+                  {attachment.type === "file" && attachment.isLongDocument && (
                     <p className="text-xs text-gray-600">
                       {" "}
                       <IconExclamationCircle className="inline mb-0.5" size={12} /> Partially processed due to being
@@ -540,7 +523,7 @@ export default function ComposeMessage(props: Props) {
             // tiptap v3 will have markdown support in future then we can remove this
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
-              onSend({ message: markdown, tools, mode, attachments, searchPaths })
+              onSend({ message: markdown, tools, mode, attachments })
               e.preventDefault()
             }
           }
@@ -705,7 +688,7 @@ export default function ComposeMessage(props: Props) {
             } else {
               const markdown = turndownService.turndown(message).trim()
               if (markdown) {
-                onSend({ message: markdown, tools, mode, attachments, searchPaths })
+                onSend({ message: markdown, tools, mode, attachments })
               }
             }
           }}>
@@ -776,52 +759,32 @@ export default function ComposeMessage(props: Props) {
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
         selectionMode="both"
-        initialSelectedItems={[
-          // Convert existing attachments to SelectedItem format (only KB attachments have virtual_path and documentId)
-          ...attachments.flatMap((att): SelectedItem[] =>
-            att.virtual_path && att.documentId
-              ? [
-                  {
-                    documentId: att.documentId,
-                    path: att.virtual_path,
-                    name: att.name,
-                    isFolder: false,
-                    isLongDocument: att.isLongDocument,
-                  },
-                ]
-              : [],
-          ),
-          // Convert existing search paths to SelectedItem format
-          ...searchPaths.map(
-            (path): SelectedItem => ({
-              documentId: `folder-${path}`,
-              path: path,
-              name: path.split("/").filter(Boolean).pop() ?? path,
-              isFolder: true,
+        initialSelectedItems={attachments
+          .filter((att) => att.virtual_path && att.documentId)
+          .map(
+            (att): SelectedItem => ({
+              documentId: att.documentId!,
+              path: att.virtual_path,
+              name: att.name,
+              isFolder: att.type === "folder",
+              isLongDocument: att.isLongDocument,
             }),
-          ),
-        ]}
+          )}
         onPick={(items) => {
           try {
-            const files = items.filter((item) => !item.isFolder)
-            const folders = items.filter((item) => item.isFolder)
-
-            // Replace attachments from KB (keep non-KB attachments like uploads)
+            // Replace KB attachments (keep non-KB attachments like uploads)
             setAttachments((old) => {
               const nonKbAttachments = old.filter((att) => !att.virtual_path)
-              return nonKbAttachments.concat(
-                files.map((file) => ({
-                  documentId: file.documentId,
-                  name: file.path.split("/").pop() ?? "",
-                  virtual_path: file.path,
-                  status: "completed" as const,
-                  isLongDocument: file.isLongDocument ?? false,
-                })),
-              )
+              const newAttachments: Attachment[] = items.map((item) => ({
+                type: item.isFolder ? ("folder" as const) : ("file" as const),
+                documentId: item.documentId,
+                name: item.isFolder ? item.name : (item.path.split("/").pop() ?? ""),
+                virtual_path: item.path,
+                status: "completed" as const,
+                isLongDocument: item.isLongDocument ?? false,
+              }))
+              return nonKbAttachments.concat(newAttachments)
             })
-
-            // Replace search paths
-            setSearchPaths(folders.map((f) => f.path))
           } catch (error) {
             console.error("Failed to process selected items from knowledge base:", error)
             toast.error("Failed to attach selected items")

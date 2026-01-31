@@ -1,6 +1,6 @@
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useWorkspace from "@/hooks/use-workspace"
-import { IconArrowForward, IconBook, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
+import { IconArrowForward, IconCopy, IconEdit, IconFolder, IconQuote, IconX } from "@tabler/icons-react"
 import { toast } from "sonner"
 import TurndownService from "turndown"
 
@@ -29,8 +29,12 @@ export default function UserPrompt(props: Props) {
       const id = a.getAttribute("data-id") || (href.startsWith("tyce://mention/") ? href.split("/").pop() || "" : "")
       const path = a.getAttribute("data-path") || ""
       const isLongDoc = a.getAttribute("data-is-long-document") === "true"
-      const params = isLongDoc ? "?isLongDocument=true" : ""
-      return `[${path}](tyce://mention/${encodeURIComponent(id || "")}${params})`
+      const isFolder = a.getAttribute("data-is-folder") === "true"
+      const params = new URLSearchParams()
+      if (isLongDoc) params.set("isLongDocument", "true")
+      if (isFolder) params.set("isFolder", "true")
+      const paramStr = params.toString() ? `?${params.toString()}` : ""
+      return `[${path}](tyce://mention/${encodeURIComponent(id || "")}${paramStr})`
     },
   })
 
@@ -124,54 +128,46 @@ export default function UserPrompt(props: Props) {
           </Tooltip>
         )}
 
-        {search_filters && search_filters.length > 0 && (
-          <Tooltip>
-            <TooltipTrigger>
-              <div className="flex items-center gap-2 flex-1 mt-2">
-                <IconBook className="size-4" />
-                <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
-                  {search_filters.length === 1
-                    ? `Searching in ${search_filters[0].split("/").at(-2) || search_filters[0]}`
-                    : `Searching in ${search_filters.length} folders`}
-                </span>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-md" side="bottom">
-              <ul className="text-sm space-y-0.5">
-                {search_filters.map((path, index) => {
-                  const parts = path.split("/").filter(Boolean)
-                  if (parts.length > 0) {
-                    parts[0] = getDriveName(parts[0])
-                  }
-                  return (
-                    <li key={index} className="text-xs text-gray-600 flex gap-1.5">
-                      <span className="text-gray-400">•</span>
-                      {parts.join(" / ") || "All"}
-                    </li>
-                  )
-                })}
-              </ul>
-            </TooltipContent>
-          </Tooltip>
-        )}
-
-        {attachments && attachments.length > 0 && (
+        {((attachments && attachments.length > 0) || (search_filters && search_filters.length > 0)) && (
           <div className="w-full flex flex-wrap gap-2 mt-2">
-            {attachments.map((file, index) => {
-              return (
-                <button
-                  key={index}
-                  className="flex items-center justify-between max-w-[280px] rounded-lg cursor-pointer hover:underline"
-                  onClick={() => openTab({ documentId: file.documentId, mode: "editor" })}>
-                  <div className="flex items-center gap-2 flex-1">
-                    <FileTypeIcon name={file.name || ""} className="size-4" />
-                    <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
-                      {file.name || file.virtual_path.split("/").at(-1) || ""}
-                    </span>
+            {search_filters?.map((path, index) => (
+              <Tooltip key={`folder-${index}`}>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center justify-between max-w-[280px] rounded-lg cursor-default">
+                    <div className="flex items-center gap-2 flex-1">
+                      <IconFolder className="size-4 text-primary shrink-0" />
+                      <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                        {path.split("/").filter(Boolean).pop() || path}
+                      </span>
+                    </div>
                   </div>
-                </button>
-              )
-            })}
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  <span className="text-xs">
+                    {(() => {
+                      const parts = path.split("/").filter(Boolean)
+                      if (parts.length > 0) {
+                        parts[0] = getDriveName(parts[0])
+                      }
+                      return parts.join(" / ") || path
+                    })()}
+                  </span>
+                </TooltipContent>
+              </Tooltip>
+            ))}
+            {attachments?.map((file, index) => (
+              <button
+                key={`file-${index}`}
+                className="flex items-center justify-between max-w-[280px] rounded-lg cursor-pointer hover:underline"
+                onClick={() => openTab({ documentId: file.documentId, mode: "editor" })}>
+                <div className="flex items-center gap-2 flex-1">
+                  <FileTypeIcon name={file.name || ""} className="size-4" />
+                  <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                    {file.name || file.virtual_path.split("/").at(-1) || ""}
+                  </span>
+                </div>
+              </button>
+            ))}
           </div>
         )}
       </div>

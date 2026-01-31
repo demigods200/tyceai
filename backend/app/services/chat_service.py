@@ -528,7 +528,7 @@ class ChatService:
             # Generate mode: MUST use edit tool, don't allow search
             tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. "
             tool_instructions += (
-                f"You could only do calls to '{search_tool.__name__}' tool if you are very sure you need to."
+                f"You could do calls to '{search_tool.__name__}' tool only if you are very sure you need to."
             )
             tool_instructions += f"\nAfter you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation."
             tool_instructions += "\nDo NOT stop before making a tool call."

@@ -10,8 +10,8 @@ function collectMentions(doc: any): MentionItem[] {
   const out: MentionItem[] = []
   doc.descendants((node: any) => {
     if (node.type?.name === "mention") {
-      const { id, label, path, isLongDocument } = node.attrs ?? {}
-      out.push({ id, label, path, isLongDocument })
+      const { id, label, path, isLongDocument, isFolder } = node.attrs ?? {}
+      out.push({ id, label, path, isLongDocument, isFolder })
     }
     return true
   })
@@ -64,8 +64,11 @@ export function useMentions(editor: Editor | null) {
         setAttachments((old) => [
           ...old,
           ...mentionsToAttach.map((mention) => {
-            const displayName = mention.path ? mention.path.split("/").pop() || mention.label : mention.label
+            const displayName = mention.path
+              ? mention.path.split("/").filter(Boolean).pop() || mention.label
+              : mention.label
             return {
+              type: mention.isFolder ? "folder" : "file",
               documentId: mention.id,
               name: displayName,
               virtual_path: mention.path,
