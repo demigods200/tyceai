@@ -155,6 +155,7 @@ export default function EditorTabs() {
                   onClick={() => {
                     if (fileName && tab.documentId) {
                       addAttachment({
+                        type: "file",
                         documentId: tab.documentId,
                         name: fileName,
                         virtual_path: tab.metadata?.virtualPath || "",
