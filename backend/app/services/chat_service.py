@@ -351,9 +351,12 @@ class ChatService:
             return None
 
         async with self.session_maker() as session:
+            access_condition = await self.kb_service._build_access_condition(
+                session, uuid.UUID(self.current_user.id), self.current_user.email
+            )
             documents = await session.scalars(
                 select(KnowledgeBaseDocumentNew).where(
-                    KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                    access_condition,
                     KnowledgeBaseDocumentNew.id.in_(document_ids),
                 )
             )
@@ -468,9 +471,12 @@ class ChatService:
             async with AsyncSessionLocal.begin() as session:
                 # fetch all attachments and the current document in parallel
                 all_document_ids = attachments
+                access_condition = await self.kb_service._build_access_condition(
+                    session, uuid.UUID(self.current_user.id), self.current_user.email
+                )
                 documents = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
-                        KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                        access_condition,
                         KnowledgeBaseDocumentNew.id.in_(all_document_ids),
                     )
                 )
@@ -605,9 +611,12 @@ class ChatService:
         kb_documents = []
         if document_ids:
             async with AsyncSessionLocal.begin() as session:
+                access_condition = await self.kb_service._build_access_condition(
+                    session, uuid.UUID(self.current_user.id), self.current_user.email
+                )
                 kb_results = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
-                        KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                        access_condition,
                         KnowledgeBaseDocumentNew.id.in_(document_ids),
                     )
                 )
