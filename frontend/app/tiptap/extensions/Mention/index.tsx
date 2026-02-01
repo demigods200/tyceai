@@ -67,7 +67,7 @@ export const MentionExt = Mention.extend({
           if (el.textContent) {
             const text = el.textContent.trim().replace(/^@/, "")
             if (text.includes("/")) {
-              return text.split("/").pop() || text
+              return text.split("/").filter(Boolean).pop() || text
             }
             return text || null
           }
