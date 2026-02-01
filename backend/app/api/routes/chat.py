@@ -250,6 +250,8 @@ async def send_message(
         client = httpx.AsyncClient(timeout=httpx.Timeout(timeout=600, connect=5))
         async with client:
             try:
+                # Backward compatibility for search_filters
+                folder_search_filters = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
                 deps = Dependencies(
                     user_id=current_user.id,
                     user_name=current_user.user_metadata.get("name"),
@@ -258,7 +260,7 @@ async def send_message(
                     document=html.fromstring(chat_request.document_context) if chat_request.document_context else None,
                     mode=mode,
                     toolset_choice=chat_request.toolset_choice,
-                    search_filters=chat_request.search_filters,
+                    search_filters=folder_search_filters,  # Backward compatibility for search_filters
                 )
                 # providing model here with fresh client to fix "Event loop is closed" error
                 # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
@@ -282,6 +284,10 @@ async def send_message(
                             if not node.user_prompt:
                                 continue
                             part = UserPromptPart(chat_request.content)
+                            # Backward compatibility for search_filters
+                            derived_search_filters = [
+                                att.virtual_path for att in chat_request.attachments if att.type == "folder"
+                            ]
                             message = Message(
                                 id=chat_request.id or uuid.uuid4(),
                                 kind="request",
@@ -291,12 +297,12 @@ async def send_message(
                                 document_context=document_context,
                                 inline_context=inline_context,
                                 attachments=[
-                                    f"{attachment.document_id}|{attachment.virtual_path}"
+                                    f"{attachment.document_id}|{attachment.virtual_path}|{attachment.type}"
                                     for attachment in chat_request.attachments
                                 ],
                                 attachments_processed=chat_request.attachments_processed,
                                 toolset_choice=chat_request.toolset_choice,
-                                search_filters=chat_request.search_filters,
+                                search_filters=derived_search_filters,  # Backward compatibility for search_filters
                             )
                             async with AsyncSessionLocal.begin() as msg_session:
                                 msg_session.add(message)

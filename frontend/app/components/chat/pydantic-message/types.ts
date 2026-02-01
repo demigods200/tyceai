@@ -28,7 +28,7 @@ export type CommonProps = {
 export type UserPromptPart = BasePart & {
   part_kind: "user-prompt"
   content: UserContent
-  search_filters?: string[]
+  search_filters?: string[] // Backward compatibility for search_filters
   toolset_choice?: AgentTool[]
 }
 

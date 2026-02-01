@@ -146,43 +146,30 @@ export default function ComposeMessage(props: Props) {
       setMessage(DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP }))
       setTools(messageProps.toolset_choice || [])
 
-      // Convert file attachments
-      const fileAttachments: Attachment[] = (messageProps.attachments ?? []).map((attachment) => ({
-        type: "file" as const,
+      // Convert attachments (both files and folders have type field now)
+      const allAttachments: Attachment[] = (messageProps.attachments ?? []).map((attachment) => ({
+        type: attachment.type ?? ("file" as const),
         documentId: attachment.documentId,
         name: attachment.name,
         virtual_path: attachment.virtual_path,
         status: "completed" as const,
       }))
 
-      // Extract folder mentions from the content HTML to get real documentIds
-      // TODO: Refactor to keep the folder's documentId in the backend db instead
-      const parser = new DOMParser()
-      const doc = parser.parseFromString(html, "text/html")
-      const folderAttachments: Attachment[] = Array.from(doc.querySelectorAll('a[href^="tyce://mention/"]'))
-        .filter((a) => {
-          try {
-            const url = new URL((a as HTMLAnchorElement).href.replace("tyce://", "https://"))
-            return url.searchParams.get("isFolder") === "true"
-          } catch {
-            return false
-          }
-        })
-        .map((a) => {
-          const anchor = a as HTMLAnchorElement
-          const url = new URL(anchor.href.replace("tyce://", "https://"))
-          const documentId = decodeURIComponent(url.pathname.split("/").pop() || "")
-          const path = anchor.textContent || ""
-          return {
-            type: "folder" as const,
-            documentId,
-            name: path.split("/").filter(Boolean).pop() ?? path,
-            virtual_path: path,
-            status: "completed" as const,
-          }
-        })
+      // Backward compat: old messages may have folder paths in search_filters without folder attachments
+      // Only add from search_filters if no folder attachments exist
+      const hasFolderAttachments = allAttachments.some((a) => a.type === "folder")
+      if (!hasFolderAttachments && messageProps.search_filters?.length) {
+        const legacyFolderAttachments: Attachment[] = messageProps.search_filters.map((path) => ({
+          type: "folder" as const,
+          documentId: `folder-${path}`,
+          name: path.split("/").filter(Boolean).pop() ?? path,
+          virtual_path: path,
+          status: "completed" as const,
+        }))
+        allAttachments.push(...legacyFolderAttachments)
+      }
 
-      setAttachments([...folderAttachments, ...fileAttachments])
+      setAttachments(allAttachments)
 
       // Set inline context if available
       if (messageProps.inline_context) {
@@ -307,15 +294,11 @@ export default function ComposeMessage(props: Props) {
 
     // at this point chatId exists
 
-    // Split attachments into files and folders for backend
-    const fileAttachments = args.attachments.filter((a) => a.type === "file")
-    const searchPaths = args.attachments.filter((a) => a.type === "folder").map((a) => a.virtual_path)
-
     const payload: UserMessage = {
       id: crypto.randomUUID(),
       role: "user" as const,
       content: args.message,
-      attachments: fileAttachments,
+      attachments: args.attachments,
       model: selectedModel,
     }
 
@@ -343,17 +326,18 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    payload.search_filters = searchPaths
     payload.toolset_choice = args.tools
 
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
 
+    const fileCount = args.attachments.filter((a) => a.type === "file").length
+    const folderCount = args.attachments.filter((a) => a.type === "folder").length
     posthog?.capture("send_chat_message", {
       tools_used: args.tools,
-      attachments_count: fileAttachments.length,
+      file_attachments_count: fileCount,
       has_document_context: addDocumentContext,
       has_inline_context: !!inlineContext,
-      search_paths_count: searchPaths.length,
+      folder_attachments_count: folderCount,
       mode: mode,
       model: selectedModel,
       is_edit: !!editMessage,

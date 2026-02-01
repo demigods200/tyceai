@@ -511,9 +511,10 @@ class ChatService:
             user_contents.append(inline_context)
 
         # 5. Folder context (if user attached folders)
-        if chat_request.search_filters:
+        folder_paths = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
+        if folder_paths:
             folders_context = format_as_xml(
-                chat_request.search_filters,
+                folder_paths,
                 root_tag=ATTACHED_FOLDERS.strip("<>"),
                 item_tag=FOLDER_PATH.strip("<>"),
             )
@@ -575,7 +576,13 @@ class ChatService:
                         if row.attachments and not skip_attachment:
                             for attachment in row.attachments:
                                 if "|" in attachment:
-                                    document_id = attachment.split("|")[0]
+                                    parts = attachment.split("|")
+                                    document_id = parts[0]
+                                    # Skip folder attachments (3-part format: id|path|type)
+                                    # Also handle 2-part format (id|path) for backward compat - assume file
+                                    att_type = parts[2] if len(parts) >= 3 else "file"
+                                    if att_type == "folder":
+                                        continue
                                     content = [document_parts.get(document_id)]
                                     part["content"].extend(content)
 
@@ -605,7 +612,13 @@ class ChatService:
                         for attachment in row.attachments:
                             # Skip attachments that are using the old format. They will be handled in attachments_processed field
                             if "|" in attachment:
-                                document_ids.append(uuid.UUID(attachment.split("|")[0]))
+                                parts = attachment.split("|")
+                                # Skip folder attachments (3-part format: id|path|type)
+                                # Also handle 2-part format (id|path) for backward compat - assume file
+                                att_type = parts[2] if len(parts) >= 3 else "file"
+                                if att_type == "folder":
+                                    continue
+                                document_ids.append(uuid.UUID(parts[0]))
 
         # Fetch s3 keys of attachments
         kb_documents = []

@@ -30,6 +30,7 @@ class KBDocument(BaseModel):
 class Attachment(BaseModel):
     document_id: str = Field(alias="documentId")
     virtual_path: str
+    type: Literal["file", "folder"] = "file"
 
 
 class UserMessage(BaseModel):

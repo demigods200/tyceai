@@ -133,22 +133,14 @@ export const useComposeStore = create<ComposeStore>()(
           }
         }
         if (version === 1) {
-          // Migration from v1 to v2: Convert searchPaths to folder attachments
-          const folderAttachments: Attachment[] = (state.searchPaths ?? []).map((path) => ({
-            type: "folder" as const,
-            documentId: `folder-${path}`,
-            name: path.split("/").filter(Boolean).pop() ?? path,
-            virtual_path: path,
-            status: "completed" as const,
-          }))
-          // Add type: "file" to existing attachments that don't have a type
+          // Migration from v1 to v2: Drop old searchPaths, add type to existing attachments
           const existingAttachments: Attachment[] = (state.attachments ?? []).map((a) => ({
             ...a,
             type: a.type ?? ("file" as const),
           }))
           return {
             ...state,
-            attachments: [...existingAttachments, ...folderAttachments],
+            attachments: existingAttachments,
             searchPaths: undefined,
           }
         }

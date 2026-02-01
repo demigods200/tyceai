@@ -128,48 +128,59 @@ export default function UserPrompt(props: Props) {
           </Tooltip>
         )}
 
-        {((attachments && attachments.length > 0) || (search_filters && search_filters.length > 0)) && (
-          <div className="w-full flex flex-wrap gap-2 mt-2">
-            {search_filters?.map((path, index) => (
-              <Tooltip key={`folder-${index}`}>
-                <TooltipTrigger asChild>
-                  <div className="flex items-center justify-between max-w-[280px] rounded-lg cursor-default">
-                    <div className="flex items-center gap-2 flex-1">
-                      <IconFolder className="size-4 text-primary shrink-0" />
-                      <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
-                        {path.split("/").filter(Boolean).pop() || path}
-                      </span>
+        {(() => {
+          // Split attachments into files and folders
+          const fileAttachments = attachments?.filter((a) => a.type !== "folder") ?? []
+          const folderAttachments = attachments?.filter((a) => a.type === "folder") ?? []
+          // Backward compat: use search_filters for folders if no folder attachments exist
+          const folderPaths =
+            folderAttachments.length > 0 ? folderAttachments.map((f) => f.virtual_path) : (search_filters ?? [])
+
+          if (fileAttachments.length === 0 && folderPaths.length === 0) return null
+
+          return (
+            <div className="w-full flex flex-wrap gap-2 mt-2">
+              {folderPaths.map((path, index) => (
+                <Tooltip key={`folder-${index}`}>
+                  <TooltipTrigger asChild>
+                    <div className="flex items-center justify-between max-w-[280px] rounded-lg cursor-default">
+                      <div className="flex items-center gap-2 flex-1">
+                        <IconFolder className="size-4 text-primary shrink-0" />
+                        <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                          {path.split("/").filter(Boolean).pop() || path}
+                        </span>
+                      </div>
                     </div>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    <span className="text-xs">
+                      {(() => {
+                        const parts = path.split("/").filter(Boolean)
+                        if (parts.length > 0) {
+                          parts[0] = getDriveName(parts[0])
+                        }
+                        return parts.join(" / ") || path
+                      })()}
+                    </span>
+                  </TooltipContent>
+                </Tooltip>
+              ))}
+              {fileAttachments.map((file, index) => (
+                <button
+                  key={`file-${index}`}
+                  className="flex items-center justify-between max-w-[280px] rounded-lg cursor-pointer hover:underline"
+                  onClick={() => openTab({ documentId: file.documentId, mode: "editor" })}>
+                  <div className="flex items-center gap-2 flex-1">
+                    <FileTypeIcon name={file.name || ""} className="size-4" />
+                    <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                      {file.name || file.virtual_path.split("/").at(-1) || ""}
+                    </span>
                   </div>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  <span className="text-xs">
-                    {(() => {
-                      const parts = path.split("/").filter(Boolean)
-                      if (parts.length > 0) {
-                        parts[0] = getDriveName(parts[0])
-                      }
-                      return parts.join(" / ") || path
-                    })()}
-                  </span>
-                </TooltipContent>
-              </Tooltip>
-            ))}
-            {attachments?.map((file, index) => (
-              <button
-                key={`file-${index}`}
-                className="flex items-center justify-between max-w-[280px] rounded-lg cursor-pointer hover:underline"
-                onClick={() => openTab({ documentId: file.documentId, mode: "editor" })}>
-                <div className="flex items-center gap-2 flex-1">
-                  <FileTypeIcon name={file.name || ""} className="size-4" />
-                  <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
-                    {file.name || file.virtual_path.split("/").at(-1) || ""}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
+                </button>
+              ))}
+            </div>
+          )
+        })()}
       </div>
       <div className="flex items-center justify-end my-1 mx-2 text-gray-500">
         <TooltipProvider disableHoverableContent>
