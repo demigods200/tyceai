@@ -238,7 +238,7 @@ class ChatService:
             elif toc_text:
                 note = "This is a long document. Use read_tool with the document_id and page numbers to read specific sections."
             else:
-                note = "This is a long document. Table of contents is not available, only the summary. The read_tool cannot be used for this document."
+                note = "This is a long document but the table of contents is not available. The read_tool cannot be used. Suggest to the user to wait until ingestion is complete before asking questions about it."
             return dedent(
                 f"""
                 <{parent_tag}>

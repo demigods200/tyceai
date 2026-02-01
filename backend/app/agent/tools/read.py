@@ -57,7 +57,7 @@ async def read_tool(
 
         ToC: `1. Executive Summary [1-3]`, `2. Technical Approach [8-12]`, `3. Pricing [13-18]`
         Query: "Summarize this proposal"
-        - read_tool(document_id="abc-123", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
+        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
     """
     try:
         doc_uuid = uuid.UUID(document_id)
