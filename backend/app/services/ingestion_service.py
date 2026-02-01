@@ -36,13 +36,7 @@ from app.models.document import (
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import PDF_PAGE_BATCH_SIZE
-from app.utils.documents import (
-    compress_pdf_bytes,
-    extract_images,
-    image_bytes_to_base64_uri,
-    is_pdf_likely_too_slow,
-    is_tc_likely_too_slow,
-)
+from app.utils.documents import compress_pdf_bytes, extract_images, image_bytes_to_base64_uri
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
 from app.utils.splitter import CustomHTMLSplitter
@@ -130,7 +124,6 @@ class IngestionService:
             logger.info(f"Processing document {document_id}")
             summary = None
             visual_embeddings = None
-            is_long_document = False
             extracted_chunks: list[ExtractedChunk] | None = None
             table_of_contents = None
             if file_ext == ".pdf":  # as images and extracted text
@@ -153,7 +146,6 @@ class IngestionService:
                     *[self._extract_markdown_from_images_batch(batch, total_pages) for batch in batches]
                 )
                 extracted_chunks = [chunk for batch_result in batch_results for chunk in batch_result]
-                is_long_document = is_pdf_likely_too_slow(document_content)
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
                 toc_task = asyncio.create_task(
@@ -175,7 +167,6 @@ class IngestionService:
                     markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
                     markdown_chunks.append(markdown_chunk)
 
-                is_long_document = is_tc_likely_too_slow("\n".join(markdown_chunks))
                 summary = await self._generate_document_summary("\n".join(markdown_chunks), file.filename or "Unknown")
                 extracted_chunks = [
                     ExtractedChunk(content=chunk, metadata=ChunkMetadata()) for chunk in markdown_chunks
@@ -213,12 +204,6 @@ class IngestionService:
                 extracted_chunks,
                 table_of_contents,
             )
-            async with AsyncSessionLocal.begin() as session:
-                await session.execute(
-                    update(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(is_long_document=is_long_document)
-                )
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)

@@ -288,7 +288,13 @@ class ChatService:
             and chat_request.document.virtual_path
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
-            return chat_request.document_context or ""
+            parts: list[str] = []
+            if chat_request.document_id:
+                parts.append(f"<document_id>{chat_request.document_id}</document_id>")
+            if chat_request.document:
+                parts.append(f"<document_path>{chat_request.document.virtual_path}</document_path>")
+            parts.append(f"<content>{chat_request.document_context}</content>")
+            return f"<{CURRENT_DOCUMENT.strip('<>')}>{'\n    '.join(parts)}</{CURRENT_DOCUMENT.strip('<>')}>"
 
         async with self.session_maker() as session:
             document = await session.get(KnowledgeBaseDocumentNew, uuid.UUID(chat_request.document_id))
@@ -318,14 +324,13 @@ class ChatService:
             return BinaryContent(data=document_bytes, media_type="application/pdf")
         else:
             context = await self.file_extraction.extract_html(upload_file)
-            return format_as_xml(
-                {
-                    "id": chat_request.document_id,
-                    "filepath": chat_request.document.virtual_path if chat_request.document else None,
-                    "html_content": context,
-                },
-                root_tag=CURRENT_DOCUMENT,
-            )
+            parts: list[str] = []
+            if chat_request.document_id:
+                parts.append(f"<document_id>{chat_request.document_id}</document_id>")
+            if chat_request.document:
+                parts.append(f"<document_path>{chat_request.document.virtual_path}</document_path>")
+            parts.append(f"<content>{context}</content>")
+            return f"<{CURRENT_DOCUMENT.strip('<>')}>{'\n    '.join(parts)}</{CURRENT_DOCUMENT.strip('<>')}>"
 
     async def prepare_context_prompt(self) -> Optional[UserContent]:
         async with AsyncSessionLocal.begin() as session:
@@ -353,13 +358,15 @@ class ChatService:
             async with AsyncSessionLocal.begin() as session:
                 # fetch all attachments and the current document in parallel
                 all_document_ids = attachments
-                documents_result = await session.scalars(
+                access_condition = await self.kb_service._build_access_condition(
+                    session, uuid.UUID(self.current_user.id), self.current_user.email
+                )
+                documents = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
-                        KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                        access_condition,
                         KnowledgeBaseDocumentNew.id.in_(all_document_ids),
                     )
                 )
-                documents = list(documents_result)
                 has_pdf_attachments = any(
                     doc.is_long_document and doc.virtual_path.lower().endswith(".pdf") for doc in documents
                 )
@@ -486,9 +493,12 @@ class ChatService:
         kb_documents = []
         if document_ids:
             async with AsyncSessionLocal.begin() as session:
+                access_condition = await self.kb_service._build_access_condition(
+                    session, uuid.UUID(self.current_user.id), self.current_user.email
+                )
                 kb_results = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
-                        KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                        access_condition,
                         KnowledgeBaseDocumentNew.id.in_(document_ids),
                     )
                 )

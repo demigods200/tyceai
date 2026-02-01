@@ -2,6 +2,7 @@ import { getOrganizationUsers } from "@/services/allServices"
 import { IconFolder, IconUsers } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
+import { toast } from "sonner"
 
 import { DRIVES } from "@/lib/constants"
 import { cn } from "@/lib/utils"
@@ -14,6 +15,7 @@ export default function RootFolderView() {
     queryFn: getOrganizationUsers,
   })
 
+  const hasOrganization = !isLoading && (orgUsersData?.users?.length ?? 0) > 0
   const memberCount = isLoading ? "—" : (orgUsersData?.users?.length ?? 0)
 
   const formatMemberCount = (count: number | string): string => {
@@ -22,6 +24,18 @@ export default function RootFolderView() {
     if (numCount === 0) return "No members"
     if (numCount === 1) return "1 member"
     return `${numCount} members`
+  }
+
+  const handleSharedDrivesClick = () => {
+    if (isLoading) {
+      return
+    }
+
+    if (hasOrganization) {
+      navigate("/files/shared-drives")
+    } else {
+      toast.info("Shared Drives is currently available only for company email accounts.", { duration: 5000 })
+    }
   }
 
   return (
@@ -71,11 +85,14 @@ export default function RootFolderView() {
         <div
           role="listitem"
           className={cn(
-            "grid grid-cols-[3fr_1fr_0.5fr_0.5fr_50px] gap-6 items-center py-3 px-2 mx-6 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
+            "grid grid-cols-[3fr_1fr_0.5fr_0.5fr_50px] gap-6 items-center py-3 px-2 mx-6 rounded-lg select-none",
+            isLoading
+              ? "cursor-default"
+              : hasOrganization
+                ? "cursor-pointer transition-colors hover:bg-[#f2f2f2]"
+                : "cursor-pointer transition-colors hover:bg-[#f2f2f2] opacity-75",
           )}
-          onDoubleClick={() => {
-            navigate("/files/shared-drives")
-          }}>
+          onDoubleClick={handleSharedDrivesClick}>
           <div className="place-items-center flex align-center gap-6 @container">
             <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
               <IconUsers />

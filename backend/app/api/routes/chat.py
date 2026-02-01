@@ -6,8 +6,8 @@ import httpx
 import sentry_sdk
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
-from httpx import HTTPStatusError
 from lxml import html
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import (
     FinalResultEvent,
     FunctionToolCallEvent,
@@ -303,32 +303,44 @@ async def send_message(
                     )
                 await chat_service.generate_and_save_chat_title(chat_id=chat_id)
                 yield sse_event(event="close")
-            except HTTPStatusError as e:
-                # Model provider API error
-                logger.error(
-                    f"Model provider HTTP error for chat {chat_id}: {e.response.status_code} - {e}", exc_info=True
-                )
+            except ModelHTTPError as e:
+                # Model provider API error (pydantic-ai wraps HTTP errors in ModelHTTPError)
+                provider_name = get_provider_name(chat_request.model)
+                logger.error(f"Model HTTP error for chat {chat_id}: {e.status_code} - {e}", exc_info=True)
                 sentry_sdk.capture_exception(e)
 
-                provider_name = get_provider_name(chat_request.model)
-                error_message = f"{provider_name} had errors. Try again or switch to a different model."
+                # Extract error message from response body if available
+                error_body = e.body if isinstance(e.body, dict) else {}
+                error_detail = error_body.get("error", {}) if isinstance(error_body, dict) else {}
+                api_message = error_detail.get("message", "") if isinstance(error_detail, dict) else ""
 
-                yield sse_event(event="error", data={"message": error_message})
+                yield sse_event(
+                    event="error",
+                    data={
+                        "status_code": e.status_code,
+                        "provider": provider_name,
+                        "api_message": api_message,
+                    },
+                )
                 yield sse_event(event="close")
             except ContextExceededError as e:
-                # Context exceeded and cannot be truncated (single message too large)
+                # Context exceeded from truncate_history processor (single message too large)
                 logger.warning(f"Context exceeded for chat {chat_id}: {e}")
-                yield sse_event(event="error", data={"message": str(e)})
+                yield sse_event(
+                    event="error",
+                    data={
+                        "status_code": 400,
+                        "provider": get_provider_name(chat_request.model),
+                        "api_message": "message too long",
+                    },
+                )
                 yield sse_event(event="close")
             except Exception as e:
-                # Default error message for all other errors (network errors, connection errors, etc.)
-                # Note: Model provider errors will be HTTPStatusError and caught above
+                # Default error for all other errors (network errors, connection errors, etc.)
                 logger.error(f"Error in message stream for chat {chat_id}: {e}", exc_info=True)
                 sentry_sdk.capture_exception(e)
 
-                error_message = "Something went wrong while generating your response. Try again."
-
-                yield sse_event(event="error", data={"message": error_message})
+                yield sse_event(event="error", data={})
                 yield sse_event(event="close")
 
     return StreamingResponse(message_stream(), media_type="text/event-stream")
