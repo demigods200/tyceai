@@ -82,7 +82,7 @@ function getFolderName(path: string | undefined): string {
   return segments.at(-1)?.toLowerCase() || ""
 }
 
-function reorderWithExactMatchFolder(items: MentionItem[], query: string): MentionItem[] {
+function reorderWithMatchingFolder(items: MentionItem[], query: string): MentionItem[] {
   if (!query) return items
 
   const normalizedQuery = query.toLowerCase().trim()
@@ -129,7 +129,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     isLongDocument: d.isLongDocument ?? false,
   }))
 
-  const reorderedApiItems = reorderWithExactMatchFolder(apiItems, query)
+  const reorderedApiItems = reorderWithMatchingFolder(apiItems, query)
   const allItems = [...tabItems, ...attachmentItems, ...reorderedApiItems]
   const seenIds = new Set<string>()
   return allItems
@@ -160,7 +160,7 @@ function SuggestionList({
   isLoading?: boolean
 }) {
   return (
-    <div className="min-w-56 max-w-96 max-h-84 overflow-auto">
+    <div className="min-w-56 max-w-96 max-h-108 overflow-auto">
       {items.length === 0 ? (
         <div className="min-w-56 max-w-96">
           <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">
