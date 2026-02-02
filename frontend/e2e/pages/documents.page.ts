@@ -269,9 +269,9 @@ export class DocumentsPage {
 
   async chooseDocument(fileName: string, exact: boolean = false) {
     if (exact) {
-      await this.page.getByRole("listitem").getByText(fileName, { exact: true }).dblclick()
+      await this.page.getByRole("listitem").getByText(fileName, { exact: true }).first().dblclick()
     } else {
-      await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
+      await this.page.getByRole("listitem").filter({ hasText: fileName }).first().dblclick()
     }
   }
 

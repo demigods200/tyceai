@@ -218,4 +218,61 @@ test.describe("Document Management - Upload - Async tests", () => {
     await documentsPage.verifyUploadProgressCompleted(1)
     await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
   })
+
+  test(
+    "Upload file with reduced file size",
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
+    async ({ documentsPage, editorPage }) => {
+      const originalFileName = "GHG_Assessment_RFP Questionnaire.docx"
+      const originalFilePath = path.join(__dirname, "../../data/test-files", originalFileName)
+      uploadedDocuments.push(documentsPage.validateDocumentFileName(originalFileName))
+
+      // Navigate to Documents page
+      await documentsPage.navigatePersonalDocuments()
+
+      // Upload the original file
+      await documentsPage.uploadFile(originalFilePath)
+
+      // Verify the file is uploaded successfully
+      await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompletedForDocument(
+        documentsPage.validateDocumentFileName(originalFileName),
+      )
+
+      // Open the newly uploaded document
+      await documentsPage.chooseDocument(documentsPage.validateDocumentFileName(originalFileName))
+      await editorPage.waitForPageLoad()
+
+      // Delete some content by selecting 3 lines down and pressing Delete
+      await editorPage.selectLinesDown(3)
+      await editorPage.deleteSelectedContent()
+
+      // Download the file as .docx
+      const download = await editorPage.exportFileFromMenu()
+      const savedFileName = "downloaded_file.docx"
+      const savedFilePath = path.join(__dirname, "../../data/test-files", savedFileName)
+      await download.saveAs(savedFilePath)
+
+      // Verify the file is exported successfully
+      await editorPage.verifyExportingIsFinished()
+
+      // Add the saved file to cleanup list
+      uploadedDocuments.push(documentsPage.validateDocumentFileName(savedFileName))
+
+      // Navigate to Documents page
+      await documentsPage.navigatePersonalDocuments()
+
+      // Upload the downloaded file using the saved path
+      await documentsPage.uploadFile(savedFilePath)
+
+      // Verify that file is uploaded successfully
+      await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompletedForDocument(
+        documentsPage.validateDocumentFileName(savedFileName),
+      )
+
+      // Verify the file is uploaded successfully
+      await documentsPage.verifyDocumentsExists([savedFileName])
+    },
+  )
 })
