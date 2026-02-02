@@ -56,7 +56,7 @@ function addMissingColWidth(tr: Transaction) {
       if (parent && ["tableCell", "tableHeader"].includes(parent.type.name)) {
         // for table inside table cell calculate the max possible width
         width =
-          parent.attrs.colwidth.reduce((acc: number, x: number) => acc + x, 0) -
+          parent.attrs.colwidth?.reduce((acc: number, x: number) => acc + x, 0) -
           ptToPixels(parent.attrs.marginLeft) -
           ptToPixels(parent.attrs.marginRight)
       }
