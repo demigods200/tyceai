@@ -13,4 +13,4 @@ class Dependencies:
     document: HtmlElement | None = None
     search_filters: list[str] = field(default_factory=list)
     mode: Literal["agent", "manual"] = "agent"
-    toolset_choice: list[Literal["edit", "search"]] = field(default_factory=list)
+    toolset_choice: list[Literal["edit"]] = field(default_factory=list)

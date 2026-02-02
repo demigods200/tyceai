@@ -29,7 +29,6 @@ export function useOnboardingTour() {
           tools: [],
           mode: "manual",
           attachments: [],
-          searchPaths: [],
         })
 
         localStorage.removeItem(ONBOARDING_STORAGE_KEY)

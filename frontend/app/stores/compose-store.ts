@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware"
 import { DEFAULT_MODEL } from "@/lib/constants"
 
 export type Attachment = {
+  type: "file" | "folder"
   documentId?: string
   name: string
   virtual_path: string
@@ -19,7 +20,6 @@ export type ComposeState = {
   addDocumentContext: boolean
   message: string
   tools: AgentTool[]
-  searchPaths: string[]
   selectedModel: string
 }
 
@@ -30,7 +30,6 @@ export type ComposeActions = {
   setAddDocumentContext: (value: boolean) => void
   setMessage: (message: string | ((prev: string) => string)) => void
   setTools: (tools: AgentTool[] | ((tools: AgentTool[]) => AgentTool[])) => void
-  setSearchPaths: (paths: string[]) => void
   setSelectedModel: (model: string) => void
   clearCompose: () => void
 }
@@ -42,7 +41,6 @@ const defaultState: ComposeState = {
   addDocumentContext: false,
   message: "",
   tools: [],
-  searchPaths: [],
   selectedModel: DEFAULT_MODEL,
 }
 
@@ -52,7 +50,9 @@ export const useComposeStore = create<ComposeStore>()(
       ...defaultState,
       addAttachment(attachment) {
         set((store) => {
-          if (attachment.documentId && store.attachments.some((a) => a.documentId === attachment.documentId)) {
+          const isDuplicate =
+            attachment.documentId && store.attachments.some((a) => a.documentId === attachment.documentId)
+          if (isDuplicate) {
             return { attachments: store.attachments }
           }
           return { attachments: store.attachments.concat([attachment]) }
@@ -61,6 +61,7 @@ export const useComposeStore = create<ComposeStore>()(
       initAttachments: (virtualPaths: string[]): string[] => {
         const tempIds = virtualPaths.map(() => `temp-${crypto.randomUUID()}`)
         const attachments = virtualPaths.map((virtualPath, index) => ({
+          type: "file" as const,
           documentId: tempIds[index],
           name: virtualPath.split("/").pop() || virtualPath,
           virtual_path: virtualPath,
@@ -76,22 +77,22 @@ export const useComposeStore = create<ComposeStore>()(
         return tempIds
       },
       setAttachments: (attachments) => {
+        // Deduplicate by documentId (primary) or virtual_path (fallback for items without documentId)
+        const deduplicateAttachments = (items: Attachment[]) =>
+          items.filter((attachment, index, self) => {
+            if (attachment.documentId) {
+              return index === self.findIndex((a) => a.documentId === attachment.documentId)
+            }
+            return index === self.findIndex((a) => !a.documentId && a.virtual_path === attachment.virtual_path)
+          })
+
         if (typeof attachments === "function") {
           return set((store) => {
             const newAttachments = attachments(store.attachments)
-            const uniqueAttachments = newAttachments.filter(
-              (attachment, index, self) =>
-                index === self.findIndex((a) => a.documentId && a.documentId === attachment.documentId),
-            )
-            return { attachments: uniqueAttachments }
+            return { attachments: deduplicateAttachments(newAttachments) }
           })
         }
-        // Make sure there are no duplicate attachments
-        const uniqueAttachments = attachments.filter(
-          (attachment, index, self) =>
-            index === self.findIndex((a) => a.documentId && a.documentId === attachment.documentId),
-        )
-        set(() => ({ attachments: uniqueAttachments }))
+        set(() => ({ attachments: deduplicateAttachments(attachments) }))
       },
       setAddDocumentContext: (value: boolean) => {
         set({ addDocumentContext: value })
@@ -108,25 +109,49 @@ export const useComposeStore = create<ComposeStore>()(
         }
         set({ tools })
       },
-      setSearchPaths: (searchPaths) => set({ searchPaths }),
       setSelectedModel: (selectedModel) => set({ selectedModel }),
       clearCompose: () =>
         set({
           message: "",
           tools: [],
-          searchPaths: [],
           attachments: [],
         }),
     }),
     {
       name: "tyce-compose",
+      version: 2,
+      migrate: (persistedState, version) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const state = persistedState as ComposeState & { searchPaths?: string[] }
+        if (version === 0) {
+          // Migration from v0 to v1: Remove "search" from tools since it's no longer user-selectable
+          const oldTools = state.tools as unknown as string[]
+          return {
+            ...state,
+            tools: (oldTools?.filter((t) => t !== "search") ?? []) as AgentTool[],
+            searchPaths: [],
+          }
+        }
+        if (version === 1) {
+          // Migration from v1 to v2: Drop old searchPaths, add type to existing attachments
+          const existingAttachments: Attachment[] = (state.attachments ?? []).map((a) => ({
+            ...a,
+            type: a.type ?? ("file" as const),
+          }))
+          return {
+            ...state,
+            attachments: existingAttachments,
+            searchPaths: undefined,
+          }
+        }
+        return state
+      },
       partialize: (state) => ({
         // Only persist completed attachments (not uploading ones)
         attachments: state.attachments.filter((a) => a.status === "completed"),
         addDocumentContext: state.addDocumentContext,
         message: state.message,
         tools: state.tools,
-        searchPaths: state.searchPaths,
         selectedModel: state.selectedModel,
       }),
     },

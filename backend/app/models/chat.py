@@ -30,6 +30,7 @@ class KBDocument(BaseModel):
 class Attachment(BaseModel):
     document_id: str = Field(alias="documentId")
     virtual_path: str
+    type: Literal["file", "folder"] = "file"
 
 
 class UserMessage(BaseModel):
@@ -47,7 +48,7 @@ class UserMessage(BaseModel):
     inline_context: str | None = None
 
     search_filters: list[str] = Field(default_factory=list)
-    toolset_choice: list[Literal["search", "edit"]] = Field(default_factory=list)
+    toolset_choice: list[Literal["edit"]] = Field(default_factory=list)
     model: Literal[
         "claude-sonnet-4-5-20250929",
         "claude-haiku-4-5-20251001",

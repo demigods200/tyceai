@@ -28,7 +28,14 @@ from app.models.chat import Attachment, UserMessage
 from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse
 from app.services.file_extraction_service import FileExtraction
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, TOOL_USE_INSTRUCTIONS, USER_INSTRUCTIONS
+from app.utils.constants import (
+    ATTACHED_FOLDERS,
+    CONTEXT_PROMPT,
+    CURRENT_DOCUMENT,
+    FOLDER_PATH,
+    TOOL_USE_INSTRUCTIONS,
+    USER_INSTRUCTIONS,
+)
 from app.utils.documents import image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
@@ -453,7 +460,7 @@ class ChatService:
         self,
         chat_request: UserMessage,
         context: UserContent,
-        toolset_choice: list[Literal["search", "edit"]] | None = None,
+        toolset_choice: list[Literal["edit"]] | None = None,
         long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
@@ -503,22 +510,33 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
-        # 5. User message
+        # 5. Folder context (if user attached folders)
+        folder_paths = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
+        if folder_paths:
+            folders_context = format_as_xml(
+                folder_paths,
+                root_tag=ATTACHED_FOLDERS.strip("<>"),
+                item_tag=FOLDER_PATH.strip("<>"),
+            )
+            user_contents.append(folders_context)
+
+        # 6. User message
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
-        # 6. Tool instructions
+        # 7. Tool instructions
         tool_instructions = ""
-        if toolset_choice:
-            for toolset in toolset_choice:
-                if toolset == "edit":
-                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools."
-                    tool_instructions += f"After you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation.\n"
-                elif toolset == "search":
-                    tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. Don't call any other tools.\n"
-            tool_instructions += "Do NOT stop before making a tool call."
+        if toolset_choice and "edit" in toolset_choice:
+            # Generate mode: MUST use edit tool, don't allow search
+            tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. "
+            tool_instructions += (
+                f"You could do calls to '{search_tool.__name__}' tool only if you are very sure you need to."
+            )
+            tool_instructions += f"\nAfter you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation."
+            tool_instructions += "\nDo NOT stop before making a tool call."
         else:
-            # Empty list: user explicitly selected no tools
-            tool_instructions = "You must not call any tools under any circumstances! Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            # No edit tool: agent decides whether to use search tool or respond directly
+            tool_instructions = f"You must not call the '{edit_document_tool.__name__}' tool. "
+            tool_instructions += "Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
 
         user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
@@ -558,7 +576,13 @@ class ChatService:
                         if row.attachments and not skip_attachment:
                             for attachment in row.attachments:
                                 if "|" in attachment:
-                                    document_id = attachment.split("|")[0]
+                                    parts = attachment.split("|")
+                                    document_id = parts[0]
+                                    # Skip folder attachments (3-part format: id|path|type)
+                                    # Also handle 2-part format (id|path) for backward compat - assume file
+                                    att_type = parts[2] if len(parts) >= 3 else "file"
+                                    if att_type == "folder":
+                                        continue
                                     content = [document_parts.get(document_id)]
                                     part["content"].extend(content)
 
@@ -588,7 +612,13 @@ class ChatService:
                         for attachment in row.attachments:
                             # Skip attachments that are using the old format. They will be handled in attachments_processed field
                             if "|" in attachment:
-                                document_ids.append(uuid.UUID(attachment.split("|")[0]))
+                                parts = attachment.split("|")
+                                # Skip folder attachments (3-part format: id|path|type)
+                                # Also handle 2-part format (id|path) for backward compat - assume file
+                                att_type = parts[2] if len(parts) >= 3 else "file"
+                                if att_type == "folder":
+                                    continue
+                                document_ids.append(uuid.UUID(parts[0]))
 
         # Fetch s3 keys of attachments
         kb_documents = []

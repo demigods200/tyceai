@@ -106,9 +106,6 @@ export function useChat() {
 
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
     url.searchParams.set("mode", mode)
-    for (const choice of message.toolset_choice || []) {
-      url.searchParams.append("toolset_choice", choice)
-    }
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source
