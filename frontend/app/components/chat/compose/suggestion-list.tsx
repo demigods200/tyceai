@@ -5,7 +5,7 @@ import { IconFolder } from "@tabler/icons-react"
 import dayjs from "dayjs"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
-import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_NAME, getDriveName } from "@/lib/constants"
 import { debouncePromise } from "@/lib/functions"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -138,10 +138,15 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
       seenIds.add(item.id)
       return true
     })
-    .map((item) => ({
-      ...item,
-      subtitle: item.subtitle?.split("/").slice(1, -1).join("/") + "/",
-    }))
+    .map((item) => {
+      if (!item.subtitle) return { ...item, subtitle: "" }
+      const parts = item.subtitle.split("/")
+      if (parts.length <= 1) return { ...item, subtitle: "" }
+      // Convert root folder name (documents -> Personal, shared-drives -> Shared Drives)
+      const driveName = getDriveName(parts[0])
+      const folderPath = parts.slice(1, -1).join("/")
+      return { ...item, subtitle: folderPath ? `${driveName}/${folderPath}/` : `${driveName}/` }
+    })
 }
 
 const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 100)
