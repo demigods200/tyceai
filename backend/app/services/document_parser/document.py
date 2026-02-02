@@ -18,7 +18,7 @@ from app.models.tiptap.marks import (
     TextStyle,
     Underline,
 )
-from app.models.tiptap.node import (  # Page,
+from app.models.tiptap.node import (
     Block,
     BlockStyleAttrs,
     Border,
@@ -442,6 +442,34 @@ class tbl(WordNSElement):
                 j += cell.attrs.colspan
         return table
 
+    def resolve_border_conflicts(self, table: Table):
+        """http://officeopenxml.com/WPtableCellBorderConflicts.php"""
+        for i, row in enumerate(table.content):
+            for j, cell in enumerate(row.content):
+                if cell.attrs.borderTop is None or cell.attrs.borderTop.width == 0:
+                    if i == 0:
+                        cell.attrs.borderTop = table.attrs.borderTop
+                    else:
+                        cell.attrs.borderTop = table.attrs.borderInsideH
+
+                if cell.attrs.borderBottom is None or cell.attrs.borderBottom.width == 0:
+                    if i == len(table.content) - 1:
+                        cell.attrs.borderBottom = table.attrs.borderBottom
+                    else:
+                        cell.attrs.borderBottom = table.attrs.borderInsideH
+
+                if cell.attrs.borderLeft is None or cell.attrs.borderLeft.width == 0:
+                    if j == 0:
+                        cell.attrs.borderLeft = table.attrs.borderLeft
+                    else:
+                        cell.attrs.borderLeft = table.attrs.borderInsideV
+
+                if cell.attrs.borderRight is None or cell.attrs.borderRight.width == 0:
+                    if j == len(row.content) - 1:
+                        cell.attrs.borderRight = table.attrs.borderRight
+                    else:
+                        cell.attrs.borderRight = table.attrs.borderInsideV
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table = Table()
@@ -452,6 +480,7 @@ class tbl(WordNSElement):
         table = self.apply_rowspan(table)
         if self.properties is not None:
             table.attrs = self.properties.to_tiptap(context)
+        self.resolve_border_conflicts(table)
         return table
 
 
