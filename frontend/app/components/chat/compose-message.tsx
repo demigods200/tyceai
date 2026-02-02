@@ -744,7 +744,9 @@ export default function ComposeMessage(props: Props) {
         multiple
         selectionMode="both"
         initialSelectedItems={attachments
-          .filter((att) => att.virtual_path && att.documentId)
+          .filter(
+            (att) => att.virtual_path && att.documentId && !att.virtual_path.startsWith(`${S3Folder.ATTACHMENTS}/`),
+          )
           .map(
             (att): SelectedItem => ({
               documentId: att.documentId!,
@@ -758,7 +760,7 @@ export default function ComposeMessage(props: Props) {
           try {
             // Replace KB attachments (keep non-KB attachments like uploads)
             setAttachments((old) => {
-              const nonKbAttachments = old.filter((att) => !att.virtual_path)
+              const nonKbAttachments = old.filter((att) => att.virtual_path.startsWith(`${S3Folder.ATTACHMENTS}/`))
               const newAttachments: Attachment[] = items.map((item) => ({
                 type: item.isFolder ? ("folder" as const) : ("file" as const),
                 documentId: item.documentId,
