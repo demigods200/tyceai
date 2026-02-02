@@ -8,7 +8,7 @@ from app.agent.context import Dependencies
 from app.agent.model import get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.processors.truncate_history import create_truncate_history_processor
-from app.agent.tools import get_document_toolset, get_search_toolset
+from app.agent.tools import get_document_toolset, get_knowledge_base_toolset, get_search_toolset
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import (
@@ -65,7 +65,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         </formatting_rules>
 
         <tool_selection_and_planning>
-            - You have 2 tools: 'edit_document_tool' aka 'Generate' (for Generate/Edit actions) and 'search_tool' aka 'Search' (for Documents search).
+            - You have 3 tools:
+              1. 'edit_document_tool' aka 'Generate' (for Generate/Edit actions)
+              2. 'search_tool' aka 'Search' (for semantic/keyword Documents search)
+              3. 'read_pdf_tool' (for reading specific pages from an attached pdf)
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
@@ -138,6 +141,39 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             </citation_example>
         </search_tool>
 
+        <read_pdf_tool>
+            Read specific pages from an attached document.
+
+            ## Critical
+            When an attachment contains <table_of_contents>, the actual page content is NOT included — only a summary and section index.
+            You MUST call read_pdf_tool to access the real content. The summary alone is insufficient for detailed questions.
+
+            ## When to Use
+            - When you want to get the actual content from specific pages based on the Table of Contents
+            - User asks about a specific page or section by name
+            - You need more context around a chunk's content (from search_tool results)
+
+            ## When NOT to Use
+            - The answer is already in the search results — use that content directly
+
+            ## Using the Table of Contents
+            The ToC shows sections with page ranges: `2. Pricing [15-18]`
+            1. Find the section most likely to contain what you need
+            2. Read only those pages
+
+            ## How Many Pages to Fetch
+            - For a specific section: read the ENTIRE section (all pages in the ToC range)
+            - For general questions: read 10-15 pages covering the most relevant sections
+            - For summarization/overview: read 15-20 pages across key sections
+            - For detailed analysis: don't hesitate to read up to 25 pages per call (use multiple calls if needed)
+
+            ## If Answer Not Found
+            - DO NOT give up after one read. Check the ToC for other sections that might contain the info.
+            - Call read_pdf_tool again with different pages — do NOT ask the user for permission, just do it.
+            - Keep reading until you find the answer or have exhausted all relevant sections.
+
+        </read_pdf_tool>
+
         <edit_document_tool>
             ## Your Role
             - You are an experienced, detail-oriented document writer and editor.
@@ -198,7 +234,7 @@ def get_agent(model_name: str) -> Agent[Dependencies, str]:
         model_name,
         deps_type=Dependencies,
         instructions=[base_instructions],
-        toolsets=[get_search_toolset(), get_document_toolset()],
+        toolsets=[get_search_toolset(), get_document_toolset(), get_knowledge_base_toolset()],
         model_settings=model_settings,
         history_processors=[truncate_processor, fix_tool_calls],
     )

@@ -38,6 +38,8 @@ TEMPLATE_DOCUMENT = "Template Document"  # has "static" and "dynamic" parts, sty
 ATTACHMENT = "Attachment"  # uploaded / attached by the user
 CONTEXT_PROMPT = "context_prompt"
 
+MAX_PAGES_PER_READ = 25
+
 TEST_USER_ID = "90ce065f-456e-4fc5-847e-98ffea1364a9"
 TEST_USER_EMAIL = "test@tyce.ai"
 TEST_USER_FULL_NAME = "Test User"

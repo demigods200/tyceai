@@ -118,3 +118,104 @@ def create_batch_extraction_model(batch_size: int) -> type[BaseModel]:
         __doc__=f"Expert OCR response for {batch_size} pages. Return ALL pages: page_0 through page_{batch_size - 1}.",
         **fields,
     )
+
+
+class TocEntry(BaseModel):
+    """A section in the document's table of contents."""
+
+    title: str = Field(description="Section title")
+    chunk_index: int = Field(
+        description="Chunk index (0-indexed) where this section begins. First entry must start at chunk 0."
+    )
+    level: int = Field(
+        ge=1,
+        le=3,
+        description=(
+            "Hierarchy level:\n"
+            "- 1-2: Structural sections (chapters, major document parts)\n"
+            "- 3: Semantic breakdown within structural sections\n"
+            "Constraint: Leaf sections (lowest level in branch) must span ≤10 chunks. "
+            "If a section spans >10 chunks, subdivide it."
+        ),
+    )
+
+
+class TableOfContentsResponse(BaseModel):
+    """
+    Hierarchical table of contents for navigating a document by page ranges.
+
+    RULES:
+    1. First entry MUST have chunk_index=0
+    2. Entries are ordered by chunk_index (ascending)
+    3. CRITICAL: At each leaf level (deepest level in that branch), consecutive entries must be ≤10 chunks apart
+       - If gap would be >10 chunks, ADD more entries at level 2 or 3 to subdivide
+       - For a 100-page document, expect ~15-30 entries minimum
+       - For a 200-page document, expect ~25-50 entries minimum
+    4. Every major topic shift should have an entry - don't skip content
+    5. Make sure to cover the whole document, from start to end.
+    """
+
+    entries: list[TocEntry] = Field(
+        description=(
+            "Flat list of ToC entries covering the entire document. "
+            # "Must have enough entries so no leaf-level gap exceeds 10 chunks. "
+            "Add level 2/3 entries to break up long sections."
+        )
+    )
+
+
+def format_toc_for_llm(toc_entries: list[dict], total_pages: int) -> str:
+    """Convert ToC JSON from database to markdown format for LLM context.
+
+    Args:
+        toc_entries: List of TocEntry dicts from database JSON
+        total_pages: Total number of pages/chunks in the document
+
+    Returns:
+        Markdown-formatted table of contents string
+
+    Example output:
+        ## Table of Contents
+        1. Introduction [1-4]
+           1.1 Background [1-2]
+           1.2 Objectives [3-4]
+        2. Methodology [5-12]
+    """
+    if not toc_entries:
+        return ""
+
+    lines = ["## Table of Contents"]
+    counters = [0, 0, 0]  # Track numbering at each level
+
+    for i, entry in enumerate(toc_entries):
+        title = entry["title"]
+        level = entry["level"]
+        start_page = entry["chunk_index"] + 1  # Convert 0-indexed to 1-indexed
+
+        # Calculate end page from next entry or total pages
+        if i + 1 < len(toc_entries):
+            end_page = toc_entries[i + 1]["chunk_index"]  # Next entry's start (0-indexed)
+        else:
+            end_page = total_pages  # Last entry goes to end
+
+        # Update counters for numbering
+        counters[level - 1] += 1
+        # Reset lower level counters
+        for j in range(level, 3):
+            counters[j] = 0
+
+        # Build section number (e.g., "1", "1.1", "1.1.1")
+        section_num = ".".join(str(counters[j]) for j in range(level))
+
+        # Build indentation (3 spaces per level after first)
+        indent = "   " * (level - 1)
+
+        # Format page range
+        if start_page == end_page:
+            page_range = f"[{start_page}]"
+        else:
+            page_range = f"[{start_page}-{end_page}]"
+
+        lines.append(f"{indent}{section_num}. {title} {page_range}")
+
+    return "\n".join(lines)

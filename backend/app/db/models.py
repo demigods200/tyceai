@@ -140,6 +140,8 @@ class KnowledgeBaseDocumentNew(Base):
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
     # Document summary, used for contextualizing chunks (null for folders and when not ingested)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Structured table of contents with nested sections and chunk_index indices
+    table_of_contents: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     # Original file for docx files and PDF files
     original_file_key: Mapped[str | None] = mapped_column(Text, default=None, nullable=True)
     # Long Document: should not be attached directly to context

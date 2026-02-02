@@ -79,14 +79,6 @@ Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discrimi
 ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
 
 
-class ChatAttachmentUploadResponse(BaseModel):
-    """Response model for chat attachment upload and processing"""
-
-    original_url: str  # S3 key for the original uploaded file
-    processed_urls: list[str]  # list of processed S3 keys to images or markdown files
-    file_name: str
-
-
 content_prompt = """
 # Allowed Style Attributes
 
