@@ -12,7 +12,7 @@ from app.db.session import AsyncSessionLocal
 from app.utils.constants import MAX_PAGES_PER_READ
 
 
-async def prepare_read_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition:
+async def prepare_read_pdf_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition:
     """Inject MAX_PAGES_PER_READ into the tool description and set pages constraints."""
     if tool_def.description:
         tool_def.description = tool_def.description.format(MAX_PAGES_PER_READ=MAX_PAGES_PER_READ)
@@ -20,7 +20,7 @@ async def prepare_read_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinit
     return tool_def
 
 
-async def read_tool(
+async def read_pdf_tool(
     ctx: RunContext[Dependencies],
     document_id: str,
     pages: list[int],
@@ -45,19 +45,19 @@ async def read_tool(
         **Multiple calls when first read doesn't have the answer:**
         ToC: `1. MEP [76-80]`, `2. Electrical [81-90]`, `3. Site Plan [91-95]`
         Query: "What are the exterior lighting specs?"
-        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[76, 77, 78, 79, 80])  // Try MEP first
+        - read_pdf_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[76, 77, 78, 79, 80])  // Try MEP first
         - Result doesn't mention exterior lighting
-        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[81, 82, 83, 84, 85, 86, 87, 88, 89, 90])  // Try Electrical
-        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[91, 92, 93, 94, 95])  // Try Site Plan
+        - read_pdf_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[81, 82, 83, 84, 85, 86, 87, 88, 89, 90])  // Try Electrical
+        - read_pdf_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[91, 92, 93, 94, 95])  // Try Site Plan
         - Now you can answer or confirm it's not in the document
 
         ToC: `3. Terms and Conditions [12-18]`
         Query: "What are the payment terms?"
-        - read_tool(document_id="abc-123", pages=[12, 13, 14, 15, 16, 17, 18])  // Read entire section
+        - read_pdf_tool(document_id="abc-123", pages=[12, 13, 14, 15, 16, 17, 18])  // Read entire section
 
         ToC: `1. Executive Summary [1-3]`, `2. Technical Approach [8-12]`, `3. Pricing [13-18]`
         Query: "Summarize this proposal"
-        - read_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
+        - read_pdf_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
     """
     try:
         doc_uuid = uuid.UUID(document_id)
@@ -70,7 +70,7 @@ async def read_tool(
     if len(pages) > MAX_PAGES_PER_READ:
         raise ModelRetry(
             f"Too many pages requested ({len(pages)}). Maximum is {MAX_PAGES_PER_READ} per call. "
-            "Split into multiple read_tool calls."
+            "Split into multiple read_pdf_tool calls."
         )
 
     async with AsyncSessionLocal() as session:

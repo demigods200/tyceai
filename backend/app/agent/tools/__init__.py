@@ -3,7 +3,7 @@ from pydantic_ai.toolsets import FunctionToolset
 
 from app.agent.context import Dependencies
 from app.agent.tools.edit_document import edit_document_tool
-from app.agent.tools.read import prepare_read_tool, read_tool
+from app.agent.tools.read_pdf import prepare_read_pdf_tool, read_pdf_tool
 from app.agent.tools.search import search_tool
 from app.agent.tools.style_document import style_document_tool
 
@@ -55,17 +55,17 @@ def get_knowledge_base_toolset() -> FunctionToolset[Dependencies]:
     """Toolset for reading specific pages from attached documents.
 
     Includes:
-    - read_tool: Read specific pages from a document by document ID
+    - read_pdf_tool: Read specific pages from a pdf document by document ID
     """
     return FunctionToolset(
         tools=[
             Tool(
-                read_tool,
+                read_pdf_tool,
                 takes_ctx=True,
                 docstring_format="google",
                 strict=True,
                 require_parameter_descriptions=True,
-                prepare=prepare_read_tool,
+                prepare=prepare_read_pdf_tool,
             ),
         ]
     )

@@ -68,7 +68,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You have 3 tools:
               1. 'edit_document_tool' aka 'Generate' (for Generate/Edit actions)
               2. 'search_tool' aka 'Search' (for semantic/keyword Documents search)
-              3. 'read_tool' (for reading specific pages from an attached document)
+              3. 'read_pdf_tool' (for reading specific pages from an attached pdf)
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
@@ -141,12 +141,12 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             </citation_example>
         </search_tool>
 
-        <read_tool>
+        <read_pdf_tool>
             Read specific pages from an attached document.
 
             ## Critical
             When an attachment contains <table_of_contents>, the actual page content is NOT included — only a summary and section index.
-            You MUST call read_tool to access the real content. The summary alone is insufficient for detailed questions.
+            You MUST call read_pdf_tool to access the real content. The summary alone is insufficient for detailed questions.
 
             ## When to Use
             - When you want to get the actual content from specific pages based on the Table of Contents
@@ -169,10 +169,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
             ## If Answer Not Found
             - DO NOT give up after one read. Check the ToC for other sections that might contain the info.
-            - Call read_tool again with different pages — do NOT ask the user for permission, just do it.
+            - Call read_pdf_tool again with different pages — do NOT ask the user for permission, just do it.
             - Keep reading until you find the answer or have exhausted all relevant sections.
 
-        </read_tool>
+        </read_pdf_tool>
 
         <edit_document_tool>
             ## Your Role

@@ -2,14 +2,14 @@ import type { CommonProps, ModelMessage, ToolCallPart } from "../types"
 import EditDocumentTool from "./edit-document-tool"
 import EditToolCall from "./edit-tool"
 import ListToolCall from "./list-tool"
-import ReadToolCall from "./read-tool"
+import ReadPdfToolCall from "./read-pdf-tool"
 import SearchToolCall from "./search-tool"
 import StyleDocumentTool from "./style-document-tool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   search_tool: SearchToolCall,
   edit_tool: EditToolCall,
-  read_tool: ReadToolCall,
+  read_pdf_tool: ReadPdfToolCall,
   list_tool: ListToolCall,
   edit_document_tool: EditDocumentTool,
   style_document_tool: StyleDocumentTool,

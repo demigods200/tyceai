@@ -5,7 +5,7 @@ import { IconFileText } from "@tabler/icons-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../ui/tooltip"
 import type { CommonProps, ToolCallPart } from "../types"
 
-export default function ReadToolCall({ isLast, isLoading, args }: CommonProps & ToolCallPart) {
+export default function ReadPdfToolCall({ isLast, isLoading, args }: CommonProps & ToolCallPart) {
   const documentId = useMemo(() => String(args?.document_id ?? ""), [args?.document_id])
   const pages = useMemo(() => args?.pages as number[] | undefined, [args?.pages])
   const [docPath, setDocPath] = useState<string | undefined>()
@@ -53,7 +53,7 @@ export default function ReadToolCall({ isLast, isLoading, args }: CommonProps & 
   const isActivelyLoading = isLoading && isLast
 
   return (
-    <div data-testid="read-tool-message" className="w-full px-4 mt-1 overflow-hidden">
+    <div data-testid="read-pdf-tool-message" className="w-full px-4 mt-1 overflow-hidden">
       <div className="flex items-center text-sm text-gray-500">
         <IconFileText className="size-4 mr-1.5 shrink-0" />
         <span className="shrink-0">Read{isActivelyLoading ? "ing" : ""}</span>

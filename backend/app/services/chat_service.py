@@ -20,6 +20,7 @@ from sqlalchemy.orm import joinedload
 
 from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.tools.edit_document import edit_document_tool
+from app.agent.tools.read_pdf import read_pdf_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
 from app.db.models import Chat, Chunk, KnowledgeBaseDocumentNew, Message, Prompt
@@ -215,7 +216,7 @@ class ChatService:
         Get the content of a document.
 
         For long documents, returns summary + table of contents. The model can use
-        read_tool to fetch specific pages based on the ToC.
+        read_pdf_tool to fetch specific pages based on the ToC.
 
         Args:
             document: The knowledge base document
@@ -241,11 +242,11 @@ class ChatService:
             toc_section = f"\n<table_of_contents>\n{toc_text}\n</table_of_contents>" if toc_text else ""
             summary_section = f"\n<summary>{document.summary}</summary>" if document.summary else ""
             if total_pages == 0:
-                note = "This document has no content (not yet ingested or empty). The read_tool cannot be used."
+                note = "This document has no content (not yet ingested or empty). The read_pdf_tool cannot be used."
             elif toc_text:
-                note = "This is a long document. Use read_tool with the document_id and page numbers to read specific sections."
+                note = "This is a long document. Use read_pdf_tool with the document_id and page numbers to read specific sections."
             else:
-                note = "This is a long document but the table of contents is not available. The read_tool cannot be used. Suggest to the user to wait until ingestion is complete before asking questions about it."
+                note = "This is a long document but the table of contents is not available. The read_pdf_tool cannot be used. Suggest to the user to wait until ingestion is complete before asking questions about it."
             return dedent(
                 f"""
                 <{parent_tag}>
@@ -309,7 +310,7 @@ class ChatService:
         if not document:
             return chat_request.document_context or ""
 
-        # Handle long documents - return summary + ToC, model uses read_tool to get specific pages
+        # Handle long documents - return summary + ToC, model uses read_pdf_tool to get specific pages
         if document.is_long_document:
             content = await self.build_document_content(
                 document,
@@ -424,7 +425,7 @@ class ChatService:
         if toolset_choice and "edit" in toolset_choice:
             # Generate mode: MUST use edit tool, don't allow search
             tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. "
-            tool_instructions += f"You could do calls to '{search_tool.__name__}' or '{read_tool.__name__}' tool only if you are very sure you need to."
+            tool_instructions += f"You could do calls to '{search_tool.__name__}' or '{read_pdf_tool.__name__}' tool only if you are very sure you need to."
             tool_instructions += f"\nAfter you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation."
             tool_instructions += "\nDo NOT stop before making a tool call."
         else:
