@@ -25,6 +25,12 @@ const toRelativeTime = (date: string) => {
   return dayjs().to(dayjs.utc(dayjs.utc(date).toISOString()).toISOString())
 }
 
+function getMostRecentDate(dates: (string | null | undefined)[]): string {
+  const validDates = dates.filter((d): d is string => !!d)
+  if (validDates.length === 0) return ""
+  return validDates.reduce((latest, current) => (dayjs(current).isAfter(dayjs(latest)) ? current : latest))
+}
+
 function getTabItems(query: string) {
   const { tabs } = useWorkspaceStore.getState()
   const currentTabs: MentionItem[] = tabs
@@ -70,6 +76,29 @@ function getAttachmentItems(query: string) {
     }))
 }
 
+function getFolderName(path: string | undefined): string {
+  if (!path) return ""
+  const segments = path.split("/").filter(Boolean)
+  return segments.at(-1)?.toLowerCase() || ""
+}
+
+function reorderWithExactMatchFolder(items: MentionItem[], query: string): MentionItem[] {
+  if (!query) return items
+
+  const normalizedQuery = query.toLowerCase().trim()
+  const matchingFolderIndex = items.findIndex(
+    (item) => item.isFolder && getFolderName(item.path).startsWith(normalizedQuery),
+  )
+
+  // Not found or already first - no reordering needed
+  if (matchingFolderIndex <= 0) return items
+
+  // Move matching folder to the front
+  const matchingFolder = items[matchingFolderIndex]
+  const otherItems = items.filter((_, index) => index !== matchingFolderIndex)
+  return [matchingFolder, ...otherItems]
+}
+
 let inflight: AbortController | null = null
 async function fetchMentionItems(query: string): Promise<MentionItem[]> {
   if (inflight) inflight.abort()
@@ -96,11 +125,12 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     subtitle: d.path,
     path: d.path,
     isFolder: d.isFolder,
-    updatedAt: toRelativeTime(d.updatedAt ?? ""),
+    updatedAt: toRelativeTime(getMostRecentDate([d.lastOpenedAt, d.updatedAt, d.createdAt])),
     isLongDocument: d.isLongDocument ?? false,
   }))
 
-  const allItems = [...tabItems, ...attachmentItems, ...apiItems]
+  const reorderedApiItems = reorderWithExactMatchFolder(apiItems, query)
+  const allItems = [...tabItems, ...attachmentItems, ...reorderedApiItems]
   const seenIds = new Set<string>()
   return allItems
     .filter((item) => {

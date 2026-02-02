@@ -136,7 +136,7 @@ class KnowledgeBaseDocumentNew(Base):
     ingestion_status: Mapped[IngestionStatus] = mapped_column(
         Enum(IngestionStatus), nullable=True, default=IngestionStatus.pending
     )
-    # When file was last opened (None for folders or never opened files)
+    # When file/folder was last opened (None for never opened, parent folder is updated when files inside are opened)
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
     # Document summary, used for contextualizing chunks (null for folders and when not ingested)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
