@@ -30,6 +30,7 @@ class KBDocument(BaseModel):
 class Attachment(BaseModel):
     document_id: str = Field(alias="documentId")
     virtual_path: str
+    type: Literal["file", "folder"] = "file"
 
 
 class UserMessage(BaseModel):
@@ -47,7 +48,7 @@ class UserMessage(BaseModel):
     inline_context: str | None = None
 
     search_filters: list[str] = Field(default_factory=list)
-    toolset_choice: list[Literal["search", "edit"]] = Field(default_factory=list)
+    toolset_choice: list[Literal["edit"]] = Field(default_factory=list)
     model: Literal[
         "claude-sonnet-4-5-20250929",
         "claude-haiku-4-5-20251001",
@@ -76,14 +77,6 @@ class ToolMessage(BaseModel):
 Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discriminator="role")]
 
 ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
-
-
-class ChatAttachmentUploadResponse(BaseModel):
-    """Response model for chat attachment upload and processing"""
-
-    original_url: str  # S3 key for the original uploaded file
-    processed_urls: list[str]  # list of processed S3 keys to images or markdown files
-    file_name: str
 
 
 content_prompt = """

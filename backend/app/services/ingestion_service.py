@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import math
+import re
 from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
@@ -24,17 +26,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal
-from app.models.document import ChunkMetadata, ExtractedChunk, MarkdownExtractionResponse, create_batch_extraction_model
+from app.models.document import (
+    ChunkMetadata,
+    ExtractedChunk,
+    MarkdownExtractionResponse,
+    TableOfContentsResponse,
+    create_batch_extraction_model,
+)
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import PDF_PAGE_BATCH_SIZE
-from app.utils.documents import (
-    compress_pdf_bytes,
-    extract_images,
-    image_bytes_to_base64_uri,
-    is_pdf_likely_too_slow,
-    is_tc_likely_too_slow,
-)
+from app.utils.documents import compress_pdf_bytes, extract_images, image_bytes_to_base64_uri
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
 from app.utils.splitter import CustomHTMLSplitter
@@ -122,8 +124,8 @@ class IngestionService:
             logger.info(f"Processing document {document_id}")
             summary = None
             visual_embeddings = None
-            is_long_document = False
             extracted_chunks: list[ExtractedChunk] | None = None
+            table_of_contents = None
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
@@ -144,11 +146,14 @@ class IngestionService:
                     *[self._extract_markdown_from_images_batch(batch, total_pages) for batch in batches]
                 )
                 extracted_chunks = [chunk for batch_result in batch_results for chunk in batch_result]
-                is_long_document = is_pdf_likely_too_slow(document_content)
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
+                toc_task = asyncio.create_task(
+                    self._generate_structured_toc(contextualized_chunks)
+                )  # run in parallel with embeddings
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
                 visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
+                table_of_contents = await toc_task
             elif file_ext == f".{TyceFile.Document}":
                 extracted_html = await self.file_extraction.extract_html(file)
                 extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
@@ -162,13 +167,16 @@ class IngestionService:
                     markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
                     markdown_chunks.append(markdown_chunk)
 
-                is_long_document = is_tc_likely_too_slow("\n".join(markdown_chunks))
                 summary = await self._generate_document_summary("\n".join(markdown_chunks), file.filename or "Unknown")
                 extracted_chunks = [
                     ExtractedChunk(content=chunk, metadata=ChunkMetadata()) for chunk in markdown_chunks
                 ]
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
+                toc_task = asyncio.create_task(
+                    self._generate_structured_toc(contextualized_chunks)
+                )  # run in parallel with embeddings
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
+                table_of_contents = await toc_task
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
@@ -178,7 +186,11 @@ class IngestionService:
                     ExtractedChunk(content=chunk, metadata=ChunkMetadata()) for chunk in splitted_chunks
                 ]
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
+                toc_task = asyncio.create_task(
+                    self._generate_structured_toc(contextualized_chunks)
+                )  # run in parallel with embeddings
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
+                table_of_contents = await toc_task
 
             html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
             logger.info(f"Saving chunks for document {document_id}")
@@ -190,13 +202,8 @@ class IngestionService:
                 summary,
                 html_chunks_to_save,
                 extracted_chunks,
+                table_of_contents,
             )
-            async with AsyncSessionLocal.begin() as session:
-                await session.execute(
-                    update(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(is_long_document=is_long_document)
-                )
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
@@ -598,6 +605,67 @@ class IngestionService:
 
         return await asyncio.gather(*[contextualize_chunk(page) for page in pages])
 
+    async def _generate_structured_toc(
+        self,
+        chunk_contexts: list[str],
+    ) -> list[dict[str, Any]] | None:
+        """
+        Generate a flat table of contents with levels from chunk contexts.
+
+        Args:
+            chunk_contexts: List of contextualized chunk strings (already generated)
+
+        Returns:
+            Flat list of TOC entries with title, chunk_index, level, or None if generation fails
+        """
+        if not chunk_contexts or len(chunk_contexts) < 2:
+            return None
+
+        # Build context list with indices
+        indexed_contexts = [f"Chunk {i}: {self._extract_context_summary(ctx)}" for i, ctx in enumerate(chunk_contexts)]
+        contexts_text = "\n".join(indexed_contexts)
+        total_chunks = len(chunk_contexts)
+
+        # Calculate minimum required entries to ensure adequate coverage
+        min_entries = math.ceil(total_chunks / 10)  # Each entry covers at most 10 pages
+
+        prompt = dedent(
+            f"""
+            Create a hierarchical table of contents for this {total_chunks}-page document.
+
+            REQUIREMENT: Generate AT MINIMUM {min_entries} entries.
+            Distribute entries roughly evenly across the document from start to end.
+
+            <chunk_contexts>
+            {contexts_text}
+            </chunk_contexts>
+            """
+        )
+
+        toc_agent = Agent(
+            model=self.openai_mini_model,
+            model_settings=ModelSettings(max_tokens=10000, temperature=0.2),
+            output_type=TableOfContentsResponse,
+            output_retries=2,
+        )
+
+        try:
+            result = await toc_agent.run(user_prompt=prompt)
+            # Return flat entries sorted by chunk_index
+            entries = [entry.model_dump() for entry in result.output.entries]
+            return sorted(entries, key=lambda e: e["chunk_index"])
+        except Exception as e:
+            logger.warning(f"Failed to generate structured TOC: {e}")
+            return None
+
+    def _extract_context_summary(self, contextualized_chunk: str) -> str:
+        """Extract just the context portion from a contextualized chunk."""
+        # Contextualized chunks have format: <context>...</context><content>...</content>
+        match = re.search(r"<context>\s*(.*?)\s*</context>", contextualized_chunk, re.DOTALL)
+        if match:
+            return match.group(1).strip()[:2000]  # Limit length
+        return contextualized_chunk[:2000]
+
     async def _save_chunks(
         self,
         document_id: str,
@@ -607,8 +675,9 @@ class IngestionService:
         summary: str | None = None,
         html_contents: list[str] | None = None,
         pages: list[ExtractedChunk] | None = None,
+        table_of_contents: list[dict[str, Any]] | None = None,
     ) -> None:
-        """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
+        """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary and TOC."""
         async with AsyncSessionLocal.begin() as session:
             try:
                 # Delete existing chunks for this document
@@ -648,10 +717,12 @@ class IngestionService:
 
                     await session.execute(insert(Chunk).values(chunk_rows))
 
-                # Update document status to success and save summary if provided
+                # Update document status to success and save summary/TOC if provided
                 update_values: dict[str, Any] = {"ingestion_status": IngestionStatus.success}
                 if summary is not None:
                     update_values["summary"] = summary.replace("\x00", "")
+                if table_of_contents is not None:
+                    update_values["table_of_contents"] = table_of_contents
 
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)

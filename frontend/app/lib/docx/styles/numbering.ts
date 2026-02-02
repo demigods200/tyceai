@@ -17,16 +17,24 @@ const typeToFormatMap: Record<string, Format> = {
   "upper-roman": "upperRoman",
 }
 
-const typeToTextMap: Record<string, string> = {
+const unorderedTypeToTextMap = {
   disc: "",
   circle: "o",
   square: "",
+}
+
+const orderedTypeToTextMap = {
   decimal: "%{}.",
   "decimal-leading-zero": "%{}.",
   "lower-alpha": "%{}.",
   "lower-roman": "%{}.",
   "upper-alpha": "%{}.",
   "upper-roman": "%{}.",
+}
+
+const typeToTextMap: Record<string, string> = {
+  ...unorderedTypeToTextMap,
+  ...orderedTypeToTextMap,
 }
 
 const typeToStyleMap: Record<string, IRunStylePropertiesOptions> = {
@@ -59,6 +67,7 @@ export function createNumbering(doc: Node): INumberingOptions {
   doc.descendants((node, pos) => {
     if (node.type.name == "orderedList" || node.type.name === "bulletList") {
       const start = node.attrs.start
+      const ref = node.attrs.ref
       let runStyle = typeToStyleMap[node.attrs.type]
       let format = typeToFormatMap[node.attrs.type]
       let text = typeToTextMap[node.attrs.type]
@@ -78,7 +87,7 @@ export function createNumbering(doc: Node): INumberingOptions {
         }
       }
 
-      if (node.type.name === "orderedList") {
+      if (node.type.name === "orderedList" || node.attrs.type in orderedTypeToTextMap) {
         const paraAttr = node.child(0).children[0].attrs ?? {}
         const span = node.child(0)?.children[0]?.children[0]?.marks.find((mark) => mark.type.name === "textStyle")
         const marks = new Set(node.child(0)?.children[0]?.children[0]?.marks.map((mark) => mark.type.name) ?? [])
@@ -93,14 +102,12 @@ export function createNumbering(doc: Node): INumberingOptions {
         }
       }
 
-      let ref: string = ""
       const $node = doc.resolve(pos)
       let depth = $node.depth
       let level = 0
-      while (depth > 1) {
+      while (depth > 0) {
         const n = $node.node(depth)
         if (n && ["orderedList", "bulletList"].includes(n.type.name)) {
-          ref = n.attrs.id
           level++
         }
         depth--
@@ -112,7 +119,7 @@ export function createNumbering(doc: Node): INumberingOptions {
       const existingLvl = existingRef?.levels[level]
 
       if (!existingRef) {
-        config.push({ levels: [], reference: node.attrs.id })
+        config.push({ levels: [], reference: node.attrs.ref })
         existingRef = config.at(-1)!
       }
 

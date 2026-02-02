@@ -52,6 +52,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
   const handleAddSource = (document: SearchedDocument) => {
     if (document.name && document.document_id) {
       addAttachment({
+        type: "file",
         documentId: document.document_id,
         name: document.name,
         virtual_path: document.path,

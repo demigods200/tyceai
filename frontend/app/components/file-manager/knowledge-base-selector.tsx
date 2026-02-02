@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import { useFileList } from "@/hooks/use-file-list"
-import { S3Folder } from "@/services/allServices"
 import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import {
@@ -11,13 +10,16 @@ import {
   IconChevronsRight,
   IconDots,
   IconFolder,
+  IconHome,
   IconLoader2,
   IconRefresh,
   IconSearch,
+  IconUsers,
   IconX,
 } from "@tabler/icons-react"
 import { useQueryClient } from "@tanstack/react-query"
 
+import { DRIVES, getDriveName } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
 import { debounce } from "@/lib/functions"
 import { cn } from "@/lib/utils"
@@ -30,14 +32,23 @@ import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
-type SelectionMode = "files" | "folders"
+type SelectionMode = "files" | "folders" | "both"
+
+export type SelectedItem = {
+  documentId: string
+  path: string
+  name: string
+  isFolder: boolean
+  isLongDocument?: boolean
+}
 
 type Props = {
   multiple?: boolean
   convertDocx?: boolean
   selectionMode: SelectionMode
   accept?: string[]
-  onPick: (files?: S3File[], paths?: string[], meta?: { kind: SelectionMode }) => void
+  initialSelectedItems?: SelectedItem[]
+  onPick: (items: SelectedItem[]) => void
 } & DialogProps
 
 export default function KnowledgeBaseSelector({
@@ -46,22 +57,33 @@ export default function KnowledgeBaseSelector({
   convertDocx,
   selectionMode,
   accept,
+  initialSelectedItems,
   ...props
 }: Props) {
-  const [selectedFiles, setSelectedFiles] = useState<string[]>([])
+  const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([])
   const [currentPath, setCurrentPath] = useState<string[]>([])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("")
+
+  // Initialize selectedItems from prop when dialog opens
+  useEffect(() => {
+    if (props.open && initialSelectedItems) {
+      setSelectedItems(initialSelectedItems)
+    }
+  }, [props.open, initialSelectedItems])
+
   const { files, isLoading } = useFileList({
     path: currentPath,
     sort,
     query: debouncedSearchQuery,
   })
+
+  const isAtRoot = currentPath.length === 0 && !debouncedSearchQuery
   const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
       onOpenChange(false)
-      onPick([{ documentId, name: "", path: "" } as S3File])
+      onPick([{ documentId, name: "", path: "", isFolder: false }])
     },
   })
   const queryClient = useQueryClient()
@@ -77,12 +99,63 @@ export default function KnowledgeBaseSelector({
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
-      setSelectedFiles([])
+      setSelectedItems([])
       setCurrentPath([])
       setSearchQuery("")
       setDebouncedSearchQuery("")
     }
     props.onOpenChange?.(open)
+  }
+
+  const isSelectable = (file: S3File) => {
+    if (selectionMode === "both") return true
+    if (selectionMode === "files" && !file.isFolder) return true
+    if (selectionMode === "folders" && file.isFolder) return true
+    return false
+  }
+
+  const isItemSelected = (file: { documentId: string; path: string; isFolder: boolean }) => {
+    if (file.isFolder) {
+      return selectedItems.some((item) => item.isFolder && item.path === file.path)
+    }
+    return selectedItems.some((item) => item.documentId === file.documentId)
+  }
+
+  const toggleSelection = (file: S3File) => {
+    setSelectedItems((old) => {
+      const exists = file.isFolder
+        ? old.some((f) => f.isFolder && f.path === file.path)
+        : old.some((f) => f.documentId === file.documentId)
+
+      const newItem = {
+        documentId: file.documentId,
+        path: file.path,
+        name: file.name,
+        isFolder: file.isFolder,
+        isLongDocument: file.isLongDocument,
+      }
+
+      // Single selection mode: replace selection or deselect if clicking same item
+      if (!multiple) {
+        return exists ? [] : [newItem]
+      }
+
+      // Multiple selection mode: toggle item in list
+      if (exists) {
+        return file.isFolder
+          ? old.filter((f) => !(f.isFolder && f.path === file.path))
+          : old.filter((f) => f.documentId !== file.documentId)
+      }
+      return [...old, newItem]
+    })
+  }
+
+  const formatPathDisplay = (path: string) => {
+    const parts = path.split("/").filter(Boolean)
+    if (parts.length > 0) {
+      parts[0] = getDriveName(parts[0])
+    }
+    return parts.join(" / ") || "All"
   }
 
   return (
@@ -97,7 +170,7 @@ export default function KnowledgeBaseSelector({
             <Breadcrumbs path={currentPath} setPath={setCurrentPath} maxCrumbs={4} />
           )}
         </DialogHeader>
-        <div className="flex-1 p-6 bg-[#F6F7F8]">
+        <div className="flex-1 flex flex-col p-6 bg-[#F6F7F8] overflow-hidden">
           <div className="relative">
             <IconSearch className="absolute top-1/2 -translate-y-1/2 size-8 p-2 mx-2" />
             <Input
@@ -107,7 +180,7 @@ export default function KnowledgeBaseSelector({
                 setSearchQuery(e.currentTarget.value)
                 debouncedSetQuery(e.currentTarget.value)
               }}
-              className="focus:ring-0! focus:ring-offset-0! rounded-full h-12 mb-4 px-4 pl-10"
+              className="focus:ring-0! focus:ring-offset-0! rounded-full h-12 px-4 pl-10"
               autoFocus
             />
             {debouncedSearchQuery && (
@@ -123,7 +196,8 @@ export default function KnowledgeBaseSelector({
               </Button>
             )}
           </div>
-          <div className="flex flex-col gap-3 bg-white py-4 rounded-2xl">
+
+          <div className="flex flex-col flex-1 min-h-0 gap-3 bg-white py-4 rounded-2xl mt-4">
             <div
               className={cn("grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[3fr_1fr_auto]")}>
               <Button
@@ -147,8 +221,69 @@ export default function KnowledgeBaseSelector({
               <div className="w-10"></div>
             </div>
 
-            <ScrollArea className="h-[calc(90dvh_-_350px)] px-6">
+            <ScrollArea className="flex-1 px-6">
+              {/* Root drive selection */}
+              {isAtRoot &&
+                [
+                  {
+                    name: DRIVES.PERSONAL.name,
+                    path: DRIVES.PERSONAL.path,
+                    documentId: "drive-documents",
+                    icon: IconFolder,
+                  },
+                  {
+                    name: DRIVES.SHARED.name,
+                    path: DRIVES.SHARED.path,
+                    documentId: "drive-shared-drives",
+                    icon: IconUsers,
+                  },
+                ].map((drive) => {
+                  const DriveIcon = drive.icon
+                  return (
+                    <div
+                      data-testid="kb-selector-file-item"
+                      key={drive.documentId}
+                      className={cn(
+                        "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                        isItemSelected({ documentId: drive.documentId, path: `${drive.path}/`, isFolder: true })
+                          ? "bg-primary/10"
+                          : "hover:bg-[#f2f2f2]",
+                      )}
+                      onDoubleClick={(e) => {
+                        e.preventDefault()
+                        setCurrentPath([drive.path])
+                      }}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        // For folders mode or both mode, allow selecting root drives
+                        if (selectionMode === "folders" || selectionMode === "both") {
+                          toggleSelection({
+                            documentId: drive.documentId,
+                            name: drive.name,
+                            path: `${drive.path}/`,
+                            isFolder: true,
+                          } as S3File)
+                        }
+                      }}>
+                      <div className="place-items-center flex align-center gap-6 @container">
+                        <Button
+                          size="icon"
+                          variant="secondary"
+                          className="rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none [&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]">
+                          <DriveIcon />
+                        </Button>
+                        <span className="text-[#333333] truncate max-w-[100cqi]">{drive.name}</span>
+                      </div>
+                      <div className="pl-1 text-[#08091B]">—</div>
+                      <div className="flex gap-2 items-center">
+                        <span className="size-5 px-2.5" />
+                      </div>
+                    </div>
+                  )
+                })}
+
               {isLoading &&
+                currentPath.length > 0 &&
                 Array.from({ length: 5 })
                   .fill(null)
                   .map((_, idx) => (
@@ -170,30 +305,40 @@ export default function KnowledgeBaseSelector({
                     </div>
                   ))}
 
-              {/* Table Rows */}
+              {/* Table Rows - only show when not at root or when searching */}
               {!isLoading &&
+                (currentPath.length > 0 || debouncedSearchQuery) &&
                 files.map((file, i) => {
                   const isAccepted = file.isFolder || !accept || accept.includes(file.name.split(".").at(-1)!)
+                  const canSelect = isAccepted && isSelectable(file)
                   return (
                     <div
                       data-testid="kb-selector-file-item"
                       key={file.documentId}
                       className={cn(
                         "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                        selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
-                        !isAccepted && "opacity-50",
+                        isItemSelected(file) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                        // Only grey out files that don't match the accept filter (folders are always navigable)
+                        !file.isFolder && !isAccepted && "opacity-50",
                       )}
                       onDoubleClick={(e) => {
                         e.preventDefault()
                         if (file.isFolder) {
-                          setSelectedFiles([])
-                          setCurrentPath(file.path.split("/"))
+                          setCurrentPath(file.path.split("/").filter(Boolean))
                         } else if (!multiple && isAccepted) {
                           if (file.path.endsWith(".docx") && convertDocx) {
                             openDocxFile({ documentId: file.documentId, filePath: file.path })
                           } else {
                             onOpenChange(false)
-                            onPick([file])
+                            onPick([
+                              {
+                                documentId: file.documentId,
+                                path: file.path,
+                                name: file.name,
+                                isFolder: file.isFolder,
+                                isLongDocument: file.isLongDocument,
+                              },
+                            ])
                           }
                         }
                         setSearchQuery("")
@@ -201,41 +346,49 @@ export default function KnowledgeBaseSelector({
                       }}
                       onClick={(e) => {
                         e.preventDefault()
-                        if (!isAccepted) {
+                        if (!canSelect) {
                           return
                         }
-                        if (
-                          (selectionMode == "files" && file.isFolder) ||
-                          (selectionMode == "folders" && !file.isFolder)
-                        ) {
+                        // Single selection mode: just toggle selection
+                        if (!multiple) {
+                          toggleSelection(file)
                           return
                         }
+                        // Multiple selection mode: support shift+click and cmd+click
                         if (!e.shiftKey && !e.metaKey) {
-                          if (selectedFiles.includes(file.documentId)) {
-                            setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
-                          } else {
-                            setSelectedFiles([file.documentId])
-                          }
+                          toggleSelection(file)
                         }
                         if (e.metaKey) {
-                          if (selectedFiles.includes(file.documentId)) {
-                            setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
-                          } else {
-                            setSelectedFiles((oldFiles) => oldFiles.concat([file.documentId]))
-                          }
+                          toggleSelection(file)
                         }
                         if (e.shiftKey) {
-                          const lastSelectedFile = selectedFiles.at(-1)
-                          if (lastSelectedFile) {
-                            setSelectedFiles((oldFiles) => {
-                              const index = files.findIndex((file) => file.documentId === lastSelectedFile)
-                              let fileSlice =
-                                index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                              fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
-                              return oldFiles.concat(fileSlice.map((file) => file.documentId))
-                            })
+                          const lastSelectedItem = selectedItems.at(-1)
+                          if (lastSelectedItem) {
+                            const lastIndex = files.findIndex((f) => f.documentId === lastSelectedItem.documentId)
+                            if (lastIndex !== -1) {
+                              const start = Math.min(lastIndex, i)
+                              const end = Math.max(lastIndex, i)
+                              const rangeFiles = files.slice(start, end + 1).filter((f) => {
+                                const fileIsAccepted =
+                                  f.isFolder || !accept || accept.includes(f.name.split(".").at(-1)!)
+                                return fileIsAccepted && isSelectable(f)
+                              })
+                              setSelectedItems((old) => {
+                                const existingIds = new Set(old.map((item) => item.documentId))
+                                const newItems = rangeFiles
+                                  .filter((f) => !existingIds.has(f.documentId))
+                                  .map((f) => ({
+                                    documentId: f.documentId,
+                                    path: f.path,
+                                    name: f.name,
+                                    isFolder: f.isFolder,
+                                    isLongDocument: f.isLongDocument,
+                                  }))
+                                return [...old, ...newItems]
+                              })
+                            }
                           } else {
-                            setSelectedFiles([file.documentId])
+                            toggleSelection(file)
                           }
                         }
                       }}>
@@ -299,6 +452,56 @@ export default function KnowledgeBaseSelector({
             </ScrollArea>
           </div>
         </div>
+        {selectedItems.length > 0 && (
+          <div className="flex flex-wrap gap-2 px-4 py-3 border-t bg-white">
+            {selectedItems.map((item) => (
+              <div
+                key={item.isFolder ? `folder-${item.path}` : item.documentId}
+                className="flex items-center gap-1.5 bg-[#F6F7F8] pl-2 pr-1 py-1 rounded-lg max-w-[200px]">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex items-center gap-1.5 min-w-0 hover:underline"
+                      onClick={() => {
+                        const parts = item.path.split("/").filter(Boolean)
+                        parts.pop()
+                        setCurrentPath(parts)
+                      }}>
+                      {item.isFolder ? (
+                        <IconFolder className="size-4 text-primary shrink-0" />
+                      ) : (
+                        <FileTypeIcon name={item.name} className="size-4 shrink-0" />
+                      )}
+                      <span className="text-sm text-[#333333] truncate">{item.name}</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{formatPathDisplay(item.path)}</TooltipContent>
+                </Tooltip>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-5 min-w-5 rounded-full hover:bg-neutral-200"
+                  onClick={() => {
+                    setSelectedItems((old) =>
+                      item.isFolder
+                        ? old.filter((i) => !(i.isFolder && i.path === item.path))
+                        : old.filter((i) => i.documentId !== item.documentId),
+                    )
+                  }}>
+                  <IconX className="size-3" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs text-[#828282] h-auto px-2 py-1"
+              onClick={() => setSelectedItems([])}>
+              Clear all
+            </Button>
+          </div>
+        )}
         <DialogFooter className="p-4 border-t">
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
@@ -306,42 +509,22 @@ export default function KnowledgeBaseSelector({
           <Button
             variant="primary"
             onClick={() => {
-              if (!multiple && selectionMode === "files") {
-                const selectedDocumentId = selectedFiles.at(0)
-                if (selectedDocumentId) {
-                  const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
-                  if (selectedFile && selectedFile.path.endsWith(".docx") && convertDocx) {
-                    return openDocxFile({
-                      documentId: selectedFile.documentId,
-                      filePath: selectedFile.path,
-                    })
-                  }
+              // Handle DOCX conversion for single file selection
+              if (!multiple && selectedItems.length === 1) {
+                const selectedItem = selectedItems[0]
+                if (!selectedItem.isFolder && selectedItem.path.endsWith(".docx") && convertDocx) {
+                  return openDocxFile({
+                    documentId: selectedItem.documentId,
+                    filePath: selectedItem.path,
+                  })
                 }
               }
-              if (selectionMode === "folders") {
-                let paths: string[] = []
-                if (selectedFiles.length > 0) {
-                  // map documentIds to paths
-                  paths = selectedFiles.map(
-                    (documentId) => files.find((file) => file.documentId === documentId)?.path || "",
-                  )
-                } else {
-                  paths = [`${currentPath.join("/")}/`]
-                }
-                onPick([], paths, { kind: selectionMode })
-                onOpenChange(false)
-                return
-              }
+              onPick(selectedItems)
               onOpenChange(false)
-              onPick(
-                selectedFiles
-                  .map((documentId) => files.find((file) => file.documentId === documentId))
-                  .filter((file): file is S3File => file !== undefined),
-                [],
-                { kind: selectionMode },
-              )
             }}>
-            {selectionMode == "files" ? "Select" : selectedFiles.length === 0 ? "Select All" : "Select Folders"}
+            {selectedItems.length === 0
+              ? "Select"
+              : `Select ${selectedItems.length} item${selectedItems.length !== 1 ? "s" : ""}`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -358,27 +541,40 @@ function Breadcrumbs({
   setPath: (path: string[]) => void
   maxCrumbs: number
 }) {
+  const driveName = getDriveName(path[0])
+
   return (
-    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize">
-      <Button
-        size="sm"
-        variant="link"
-        className="font-semibold text-base w-min px-0"
-        onClick={() => setPath([path.at(0)!])}>
-        Documents
+    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize overflow-hidden min-w-0">
+      <Button size="icon" variant="ghost" className="size-10 [&_svg]:size-7 shrink-0" onClick={() => setPath([])}>
+        <div className="flex items-center gap-2 text-xl font-semibold text-[#333333]">
+          <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
+        </div>
       </Button>
+      {path.length > 0 && (
+        <>
+          <IconChevronsRight className="size-6 stroke-[1.5] shrink-0" />
+          <Button
+            size="sm"
+            variant="link"
+            className="font-semibold text-base w-min px-0 shrink-0"
+            onClick={() => setPath([path.at(0)!])}>
+            {driveName}
+          </Button>
+        </>
+      )}
       {path.length > maxCrumbs && (
         <>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <IconChevronsRight className="size-6 stroke-[1.5] shrink-0" />
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8">
+              <Button variant="ghost" size="icon" className="size-8 shrink-0">
                 <IconDots />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="flex flex-col max-h-min p-1 w-max rounded-xl" align="start">
               {path.slice(1, -maxCrumbs + 2).map((part, idx) => (
                 <Button
+                  key={part}
                   variant="ghost"
                   size="sm"
                   className="flex-1 p-2 justify-start"
@@ -392,11 +588,11 @@ function Breadcrumbs({
       )}
       {path.slice(path.length > maxCrumbs ? -maxCrumbs + 2 : 1).map((part, idx) => (
         <Fragment key={part}>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <IconChevronsRight className="size-6 stroke-[1.5] shrink-0" />
           <Button
             variant="link"
             size="sm"
-            className="font-semibold text-base w-min px-0"
+            className="font-semibold text-base px-0 truncate min-w-0"
             onClick={() => setPath(path.slice(0, path.length > 5 ? path.length - 2 + idx : idx + 2))}>
             {part}
           </Button>

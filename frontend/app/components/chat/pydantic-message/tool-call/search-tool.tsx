@@ -1,14 +1,37 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
 
+import { getDriveName } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../ui/tooltip"
 import type { CommonProps, ToolCallPart } from "../types"
 
-export default function SearchToolCall({ isLast, args, tool_name }: CommonProps & ToolCallPart) {
-  const search_filters = (args?.paths?.split("|%TYCE%|") ?? []).filter(Boolean)
-  const cleaned_filters = search_filters.map((f: string) => f.trim().replace(/^documents\/?/, "")).filter(Boolean)
+function formatPath(path: string, maxLength: number = 40): string {
+  const parts = path.split("/").filter(Boolean)
+  if (parts.length > 0) {
+    parts[0] = getDriveName(parts[0])
+  }
+  if (parts.length === 0) return "All"
 
+  const formatted = parts.join(" / ")
+  if (formatted.length <= maxLength) {
+    return formatted
+  }
+
+  // Truncate by keeping last segments that fit
+  let result = parts[parts.length - 1]
+  for (let i = parts.length - 2; i >= 0; i--) {
+    const next = parts[i] + " / " + result
+    if (next.length + 2 > maxLength) {
+      return "…/ " + result
+    }
+    result = next
+  }
+  return result
+}
+
+export default function SearchToolCall({ isLast, args, tool_name }: CommonProps & ToolCallPart) {
+  const search_filters = (args?.folder_search_paths ?? []).filter(Boolean)
   return (
     <div
       data-testid="knowledge-tool-message"
@@ -21,17 +44,29 @@ export default function SearchToolCall({ isLast, args, tool_name }: CommonProps 
           <AccordionTrigger className="flex items-center justify-between transition-all font-semibold [&[data-state=open]>svg:first-child]:rotate-90 text-sm text-gray-500 data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer">
             <IconChevronRight className="size-5 shrink-0 transition-transform duration-200" />
             <IconBook className="size-5 mr-1" />
-            {cleaned_filters.length <= 1 ? (
-              <span>Searching in {cleaned_filters[0] || "Documents"}</span>
+            {search_filters.length <= 1 ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>Searching in {formatPath(search_filters[0] || "")}</span>
+                </TooltipTrigger>
+                <TooltipContent>{formatPath(search_filters[0] || "", 200)}</TooltipContent>
+              </Tooltip>
             ) : (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="underline underline-offset-2 decoration-dotted cursor-help">
-                    Searching in {cleaned_filters.length} folders
+                    Searching in {search_filters.length} folders
                   </span>
                 </TooltipTrigger>
-                <TooltipContent className="max-w-sm whitespace-pre-wrap break-words text-left">
-                  {cleaned_filters.join("\n")}
+                <TooltipContent className="max-w-md">
+                  <ul className="text-sm space-y-0.5">
+                    {search_filters.map((path: string, index: number) => (
+                      <li key={index} className="text-xs text-gray-600 flex gap-1.5">
+                        <span className="text-gray-400">•</span>
+                        {formatPath(path, 200)}
+                      </li>
+                    ))}
+                  </ul>
                 </TooltipContent>
               </Tooltip>
             )}

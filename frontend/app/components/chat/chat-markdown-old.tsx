@@ -130,14 +130,32 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
           if (href && href.startsWith("tyce://mention/")) {
             const { id } = parseTyceUrl(href)
             const path = children?.toString()
-            const displayName = path?.split("/").pop()
+            const displayName = path?.split("/").filter(Boolean).pop()
 
             let isLongDocument = false
+            let isFolder = false
             try {
               const url = new URL(href.replace("tyce://", "https://"))
               isLongDocument = url.searchParams.get("isLongDocument") === "true"
+              isFolder = url.searchParams.get("isFolder") === "true"
             } catch {
               // Invalid URL, ignore
+            }
+
+            // Folder mentions are not clickable
+            if (isFolder) {
+              return (
+                <span
+                  className={cn("mention", (aProps as any).className)}
+                  aria-label={displayName}
+                  data-type="mention"
+                  data-id={id}
+                  data-label={displayName}
+                  data-path={path}
+                  data-is-folder="true">
+                  @{displayName}
+                </span>
+              )
             }
 
             return (

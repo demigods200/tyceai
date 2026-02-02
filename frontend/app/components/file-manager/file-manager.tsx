@@ -26,7 +26,7 @@ import { Form, useLocation, useNavigate, useSearchParams } from "react-router"
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
-import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_NAME, getDriveName } from "@/lib/constants"
 import { stripTrailingSlash } from "@/lib/fileUtils"
 import { debounce } from "@/lib/functions"
 import apiClient from "@/lib/ky"
@@ -417,7 +417,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
     onDrop?.(targetPathArray.join("/"))
   }
 
-  const rootLabel = path[0] === "shared-drives" ? "Shared Drives" : "Personal"
+  const rootLabel = getDriveName(path[0])
 
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">

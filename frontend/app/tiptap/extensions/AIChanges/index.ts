@@ -9,7 +9,7 @@ import {
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
 import { createNodeFromContent, Editor, elementFromString, Extension, getAttributesFromExtensions } from "@tiptap/core"
-import { DOMParser, Node as PMNode, ResolvedPos } from "@tiptap/pm/model"
+import { DOMParser, Node as PMNode } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { editSupported } from "@/components/editor/tiptapExtension"
@@ -101,7 +101,7 @@ export const AIChanges = Extension.create({
             }
 
             const range = { from: 0, to: firstChild.nodeSize }
-            console.log(`Performing replace on empty document, range: ${range}`)
+            console.log(`Performing replace on empty document, range: ${JSON.stringify(range)}`)
             chain().setMeta("preventSave", true).insertContentAt(range, node).run()
             return true
           }
