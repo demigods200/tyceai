@@ -361,7 +361,6 @@ class ChatService:
 
         # 1. Attachments
         attachments = [document.document_id for document in chat_request.attachments]
-        has_pdf_attachments = False
         if attachments:
             async with AsyncSessionLocal.begin() as session:
                 # fetch all attachments and the current document in parallel
@@ -369,15 +368,13 @@ class ChatService:
                 access_condition = await self.kb_service._build_access_condition(
                     session, uuid.UUID(self.current_user.id), self.current_user.email
                 )
-                documents = await session.scalars(
+                result = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
                         access_condition,
                         KnowledgeBaseDocumentNew.id.in_(all_document_ids),
                     )
                 )
-                has_pdf_attachments = any(
-                    doc.is_long_document and doc.virtual_path.lower().endswith(".pdf") for doc in documents
-                )
+                documents = result.all()
                 # Check if each document should use summary instead of full content
                 document_parts = await asyncio.gather(
                     *[
