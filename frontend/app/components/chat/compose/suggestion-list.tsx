@@ -144,8 +144,16 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
       if (parts.length <= 1) return { ...item, subtitle: "" }
       // Convert root folder name (documents -> Personal, shared-drives -> Shared Drives)
       const driveName = getDriveName(parts[0])
-      const folderPath = parts.slice(1, -1).join("/")
-      return { ...item, subtitle: folderPath ? `${driveName}/${folderPath}/` : `${driveName}/` }
+      const folderParts = parts.slice(1, -1) // folders between root and filename
+      if (folderParts.length === 0) {
+        return { ...item, subtitle: `${driveName}/` }
+      }
+      if (folderParts.length <= 2) {
+        return { ...item, subtitle: `${driveName}/${folderParts.join("/")}/` }
+      }
+      // Truncate long paths: show root + ... + last folder
+      const lastFolder = folderParts[folderParts.length - 1]
+      return { ...item, subtitle: `${driveName}/.../${lastFolder}/` }
     })
 }
 
@@ -165,9 +173,9 @@ function SuggestionList({
   isLoading?: boolean
 }) {
   return (
-    <div className="min-w-56 max-w-96 max-h-108 overflow-auto">
+    <div className="min-w-56 max-w-[28rem] max-h-108 overflow-auto">
       {items.length === 0 ? (
-        <div className="min-w-56 max-w-96">
+        <div className="min-w-56 max-w-[28rem]">
           <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">
             <div className="flex-1 truncate">
               <div className="truncate text-gray-500">{isLoading ? "Loading..." : "No results"}</div>
