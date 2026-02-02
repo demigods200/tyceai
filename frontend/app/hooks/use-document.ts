@@ -214,8 +214,6 @@ export default function useDocument() {
     // Only set content if we successfully loaded it
     if (editor) {
       editor?.setEditable(!currentTab.readonly, false)
-      editor?.commands.setContent(documentContent ?? {}, { emitUpdate: false })
-      editor?.view.updateState(EditorState.create(editor.state))
       if (documentContent) {
         // HACK: Doc attrs are not loaded directly from JSON. Try to find why.
         const {
@@ -228,6 +226,8 @@ export default function useDocument() {
         } = documentContent.attrs ?? {}
         editor?.chain().setMargin({ top, bottom, left, right }).setPageSize(pageHeight, pageWidth).run()
       }
+      editor?.commands.setContent(documentContent ?? {}, { emitUpdate: false })
+      editor?.view.updateState(EditorState.create(editor.state))
     }
 
     setDocumentStatus({ status: "loaded" })

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { ModelProviderError, PaymentError } from "@/errors/chat-errors"
-import type { AgentMode, AgentTool, ChatMessage, UserMessage } from "@/types/chat"
+import type { AgentMode, ChatMessage, UserMessage } from "@/types/chat"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { useQueryClient } from "@tanstack/react-query"

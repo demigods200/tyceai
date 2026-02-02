@@ -147,6 +147,7 @@ const ExtendedList = Extension.create({
           // keeps track of list item count/type by parent list
           // ref is used as reference to when to start the numbering and reset it
           const counter: Record<string, { start: number; type: string }> = {}
+          tr.setMeta("addToHistory", false)
           tr.doc.descendants((node, pos) => {
             if (["orderedList", "bulletList"].includes(node.type.name)) {
               const $node = tr.doc.resolve(pos)
@@ -162,16 +163,18 @@ const ExtendedList = Extension.create({
                 depth--
               }
               let ref = node.attrs.ref
-              if (parentList && parentList.attrs.ref !== ref) {
+              if (parentList?.attrs.ref && parentList.attrs.ref !== ref) {
                 ref = parentList.attrs.ref
                 tr.setNodeAttribute(pos, "ref", ref)
               }
-              const key = `${ref}-${level}`
+
               if (!ref) {
                 ref = customAlphabet(urlAlphabet)(8)
+                const key = `${ref}-${level}`
                 tr.setNodeAttribute(pos, "ref", ref)
                 counter[key] = { type: node.attrs.type, start: node.childCount }
               } else {
+                const key = `${ref}-${level}`
                 counter[key] ??= { type: node.attrs.type, start: 0 }
                 const start = node.attrs.start
                 if (!start || start !== counter[key].start + 1) {

@@ -46,11 +46,7 @@ export default function AIEditNavigation() {
     el?.scrollIntoView({ behavior: "smooth" })
   }
 
-  if (!edits.length) {
-    return null
-  }
-
-  if (!editor) {
+  if (!edits.length || !editor) {
     return null
   }
 
