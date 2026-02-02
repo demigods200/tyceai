@@ -20,6 +20,7 @@ import {
   IconEdit,
   IconExclamationCircle,
   IconFileTextSpark,
+  IconFolder,
   IconLink,
   IconLoader2,
   IconPaperclip,
@@ -39,10 +40,9 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 
 import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
-import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
-import SearchSelector from "@/components/file-manager/search-selector"
+import KnowledgeBaseSelector, { type SelectedItem } from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL, getDriveName } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -72,7 +72,6 @@ declare global {
       tools: AgentTool[]
       mode?: AgentMode
       attachments: Attachment[]
-      searchPaths: Array<string>
     }) => Promise<void>
   }
 }
@@ -89,8 +88,12 @@ turndownService.addRule("mention", {
       element.textContent?.trim().replace(/^@/, "") ||
       ""
     const isLongDoc = element.getAttribute("data-is-long-document") === "true"
-    const params = isLongDoc ? "?isLongDocument=true" : ""
-    return `[${path}](tyce://mention/${encodeURIComponent(id)}${params})`
+    const isFolder = element.getAttribute("data-is-folder") === "true"
+    const params = new URLSearchParams()
+    if (isLongDoc) params.set("isLongDocument", "true")
+    if (isFolder) params.set("isFolder", "true")
+    const paramStr = params.toString() ? `?${params.toString()}` : ""
+    return `[${path}](tyce://mention/${encodeURIComponent(id)}${paramStr})`
   },
 })
 
@@ -123,8 +126,6 @@ export default function ComposeMessage(props: Props) {
     setMessage,
     tools,
     setTools,
-    searchPaths,
-    setSearchPaths,
     selectedModel,
     setSelectedModel,
     clearCompose,
@@ -144,20 +145,31 @@ export default function ComposeMessage(props: Props) {
 
       setMessage(DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP }))
       setTools(messageProps.toolset_choice || [])
-      if (messageProps.search_filters?.length !== 0) {
-        setSearchPaths(messageProps.search_filters || [])
-      }
 
-      // Set attachments from the message
-      if (messageProps.attachments && messageProps.attachments.length > 0) {
-        const attachmentObjects = messageProps.attachments.map((attachment) => ({
-          documentId: attachment.documentId,
-          name: attachment.name,
-          virtual_path: attachment.virtual_path,
+      // Convert attachments (both files and folders have type field now)
+      const allAttachments: Attachment[] = (messageProps.attachments ?? []).map((attachment) => ({
+        type: attachment.type ?? ("file" as const),
+        documentId: attachment.documentId,
+        name: attachment.name,
+        virtual_path: attachment.virtual_path,
+        status: "completed" as const,
+      }))
+
+      // Backward compat: old messages may have folder paths in search_filters without folder attachments
+      // Only add from search_filters if no folder attachments exist
+      const hasFolderAttachments = allAttachments.some((a) => a.type === "folder")
+      if (!hasFolderAttachments && messageProps.search_filters?.length) {
+        const legacyFolderAttachments: Attachment[] = messageProps.search_filters.map((path) => ({
+          type: "folder" as const,
+          documentId: `folder-${path}`,
+          name: path.split("/").filter(Boolean).pop() ?? path,
+          virtual_path: path,
           status: "completed" as const,
         }))
-        setAttachments(attachmentObjects as Attachment[])
+        allAttachments.push(...legacyFolderAttachments)
       }
+
+      setAttachments(allAttachments)
 
       // Set inline context if available
       if (messageProps.inline_context) {
@@ -242,9 +254,6 @@ export default function ComposeMessage(props: Props) {
         if (storedMessage.tools) {
           setTools(storedMessage.tools)
         }
-        if (storedMessage.searchPaths) {
-          setSearchPaths(storedMessage.searchPaths)
-        }
         onSend(storedMessage)
         sessionStorage.removeItem("message")
       }, 100)
@@ -259,13 +268,7 @@ export default function ComposeMessage(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listener])
 
-  const onSend = async (args: {
-    message: string
-    tools: AgentTool[]
-    mode?: AgentMode
-    attachments: Attachment[]
-    searchPaths: Array<string>
-  }) => {
+  const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
     if (props.isLoading || attachments.some((att) => att.status === "uploading")) {
       return
     }
@@ -297,7 +300,6 @@ export default function ComposeMessage(props: Props) {
       content: args.message,
       attachments: args.attachments,
       model: selectedModel,
-      // attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
     if (addDocumentContext) {
@@ -324,17 +326,18 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    payload.search_filters = args.searchPaths
     payload.toolset_choice = args.tools
 
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
 
+    const fileCount = args.attachments.filter((a) => a.type === "file").length
+    const folderCount = args.attachments.filter((a) => a.type === "folder").length
     posthog?.capture("send_chat_message", {
       tools_used: args.tools,
-      attachments_count: args.attachments.length,
+      file_attachments_count: fileCount,
       has_document_context: addDocumentContext,
       has_inline_context: !!inlineContext,
-      search_paths_count: args.searchPaths.length,
+      folder_attachments_count: folderCount,
       mode: mode,
       model: selectedModel,
       is_edit: !!editMessage,
@@ -436,51 +439,6 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
-      {tools.includes("search") && (
-        <div
-          className={cn(
-            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
-          )}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" className="px-1 h-6">
-                <IconBook />
-                {searchPaths.length === 1
-                  ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
-                  : `Searching in ${searchPaths.length} folders`}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-md">
-              <ul className="text-sm space-y-0.5">
-                {searchPaths.map((path, index) => {
-                  const parts = path.split("/").filter(Boolean)
-                  if (parts.length > 0) {
-                    parts[0] = getDriveName(parts[0])
-                  }
-                  return (
-                    <li key={index} className="text-xs text-gray-600 flex gap-1.5">
-                      <span className="text-gray-400">•</span>
-                      {parts.join(" / ") || "All"}
-                    </li>
-                  )
-                })}
-              </ul>
-            </TooltipContent>
-          </Tooltip>
-
-          <Button
-            size="icon"
-            variant="secondary"
-            className="size-6"
-            onClick={() => {
-              setTools((old) => old.filter((m) => m !== "search"))
-              setSearchPaths([])
-            }}>
-            <IconCircleXFilled className="text-[#9D9EB2]" />
-          </Button>
-        </div>
-      )}
-
       {attachments.length > 0 && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
@@ -496,14 +454,22 @@ export default function ComposeMessage(props: Props) {
                     variant="ghost"
                     className="px-1 h-6 max-w-4/5 justify-start hover:bg-transparent"
                     disabled={attachment.status !== "completed"}
-                    onClick={() => openTab({ documentId: attachment.documentId, mode: "editor" })}>
-                    <FileTypeIcon name={attachment.name} />
+                    onClick={() => {
+                      if (attachment.type === "file" && attachment.documentId) {
+                        openTab({ documentId: attachment.documentId, mode: "editor" })
+                      }
+                    }}>
+                    {attachment.type === "folder" ? (
+                      <IconFolder className="size-4 text-primary shrink-0" />
+                    ) : (
+                      <FileTypeIcon name={attachment.name} />
+                    )}
                     <span className="truncate">{attachment.name}</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{attachment.name}</p>
-                  {attachment.isLongDocument && (
+                  {attachment.type === "file" && attachment.isLongDocument && (
                     <p className="text-xs text-gray-600">
                       {" "}
                       <IconExclamationCircle className="inline mb-0.5" size={12} /> Partially processed due to being
@@ -541,7 +507,7 @@ export default function ComposeMessage(props: Props) {
             // tiptap v3 will have markdown support in future then we can remove this
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
-              onSend({ message: markdown, tools, mode, attachments, searchPaths })
+              onSend({ message: markdown, tools, mode, attachments })
               e.preventDefault()
             }
           }
@@ -630,36 +596,6 @@ export default function ComposeMessage(props: Props) {
               </PopoverContent>
             )}
           </Popover>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="flex">
-                <Button
-                  size="sm"
-                  id="search-toggle"
-                  variant="outline"
-                  className={cn(
-                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5",
-                    tools.includes("search") &&
-                      "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                  )}
-                  onClick={() => {
-                    if (!tools.includes("search")) {
-                      setPicker("search-path")
-                    } else {
-                      if (tools.includes("search")) {
-                        setTools((old) => old.filter((m) => m !== "search"))
-                      }
-                      setSearchPaths([])
-                    }
-                    document.getElementById("rich-compose")?.focus()
-                  }}>
-                  <IconBook />
-                  <span>Search</span>
-                </Button>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="top">Search</TooltipContent>
-          </Tooltip>
           <div className="inline-flex shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] rounded-lg">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -678,14 +614,7 @@ export default function ComposeMessage(props: Props) {
                     if (!tools.includes("edit")) {
                       setAddDocumentContext(true)
                     }
-                    setTools((old) => {
-                      if (mode === "manual") {
-                        setSearchPaths([])
-                        return old.includes("edit") ? [] : ["edit"]
-                      }
-                      // agent mode: toggle edit on/off
-                      return old.includes("edit") ? old.filter((m: AgentTool) => m !== "edit") : [...old, "edit"]
-                    })
+                    setTools((old) => (old.includes("edit") ? [] : ["edit"]))
                     document.getElementById("rich-compose")?.focus()
                   }}>
                   <IconFileTextSpark />
@@ -743,7 +672,7 @@ export default function ComposeMessage(props: Props) {
             } else {
               const markdown = turndownService.turndown(message).trim()
               if (markdown) {
-                onSend({ message: markdown, tools, mode, attachments, searchPaths })
+                onSend({ message: markdown, tools, mode, attachments })
               }
             }
           }}>
@@ -813,42 +742,39 @@ export default function ComposeMessage(props: Props) {
         open={picker === "knowledge-base"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        selectionMode="files"
-        onPick={async (selectedFiles) => {
+        selectionMode="both"
+        initialSelectedItems={attachments
+          .filter(
+            (att) => att.virtual_path && att.documentId && !att.virtual_path.startsWith(`${S3Folder.ATTACHMENTS}/`),
+          )
+          .map(
+            (att): SelectedItem => ({
+              documentId: att.documentId!,
+              path: att.virtual_path,
+              name: att.name,
+              isFolder: att.type === "folder",
+              isLongDocument: att.isLongDocument,
+            }),
+          )}
+        onPick={(items) => {
           try {
-            setAttachments((old) =>
-              old.concat(
-                selectedFiles?.map((file) => ({
-                  documentId: file.documentId,
-                  name: file.path.split("/").pop() ?? "",
-                  virtual_path: file.path,
-                  status: "completed",
-                  isLongDocument: file.isLongDocument ?? false,
-                })) ?? [],
-              ),
-            )
-            return
+            // Replace KB attachments (keep non-KB attachments like uploads)
+            setAttachments((old) => {
+              const nonKbAttachments = old.filter((att) => att.virtual_path.startsWith(`${S3Folder.ATTACHMENTS}/`))
+              const newAttachments: Attachment[] = items.map((item) => ({
+                type: item.isFolder ? ("folder" as const) : ("file" as const),
+                documentId: item.documentId,
+                name: item.isFolder ? item.name : (item.path.split("/").pop() ?? ""),
+                virtual_path: item.path,
+                status: "completed" as const,
+                isLongDocument: item.isLongDocument ?? false,
+              }))
+              return nonKbAttachments.concat(newAttachments)
+            })
           } catch (error) {
-            console.error("Failed to download documents from knowledge base:", error)
-            toast.error("Failed to attach document")
+            console.error("Failed to process selected items from knowledge base:", error)
+            toast.error("Failed to attach selected items")
           }
-        }}
-      />
-      <SearchSelector
-        open={picker === "search-path"}
-        onOpenChange={(open) => !open && setPicker(undefined)}
-        onPick={(selectedPaths) => {
-          if (selectedPaths.length === 0) {
-            return
-          }
-          setTools((old) => {
-            if (mode === "manual") {
-              return old.includes("search") ? [] : ["search"]
-            }
-            // agent mode: toggle search on/off
-            return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
-          })
-          setSearchPaths(selectedPaths)
         }}
       />
     </div>

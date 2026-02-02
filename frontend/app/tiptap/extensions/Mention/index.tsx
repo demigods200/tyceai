@@ -13,6 +13,7 @@ type MentionNodeAttrs = {
   label?: string | null
   path?: string | null
   isLongDocument?: boolean | null
+  isFolder?: boolean | null
   // Allow extra attrs TipTap/parent might add:
   [key: string]: unknown
 }
@@ -66,7 +67,7 @@ export const MentionExt = Mention.extend({
           if (el.textContent) {
             const text = el.textContent.trim().replace(/^@/, "")
             if (text.includes("/")) {
-              return text.split("/").pop() || text
+              return text.split("/").filter(Boolean).pop() || text
             }
             return text || null
           }
@@ -117,6 +118,29 @@ export const MentionExt = Mention.extend({
         },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
           attrs.isLongDocument ? { "data-is-long-document": "true" } : {},
+      },
+
+      isFolder: {
+        default: false as MentionNodeAttrs["isFolder"],
+        parseHTML: (el: HTMLElement): boolean => {
+          const dataAttr = el.getAttribute("data-is-folder")
+          if (dataAttr === "true") return true
+
+          if (el.tagName === "A") {
+            const href = el.getAttribute("href")
+            if (href?.startsWith("tyce://mention/")) {
+              try {
+                const url = new URL(href.replace("tyce://", "https://"))
+                return url.searchParams.get("isFolder") === "true"
+              } catch {
+                return false
+              }
+            }
+          }
+          return false
+        },
+        renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
+          attrs.isFolder ? { "data-is-folder": "true" } : {},
       },
     }
   },
@@ -230,6 +254,7 @@ export const MentionExt = Mention.extend({
               label: item.label,
               path: item.path,
               isLongDocument: item.isLongDocument,
+              isFolder: item.isFolder,
             } as any)
 
           component = new ReactRenderer(SuggestionList, {
@@ -291,6 +316,7 @@ export const MentionExt = Mention.extend({
               label: item.label,
               path: item.path,
               isLongDocument: item.isLongDocument,
+              isFolder: item.isFolder,
             } as any)
           updatePosition(props.clientRect)
         },
@@ -306,6 +332,7 @@ export const MentionExt = Mention.extend({
               label: item.label,
               path: item.path,
               isLongDocument: item.isLongDocument,
+              isFolder: item.isFolder,
             } as any)
           const selectedDocumentId = currentItems[selectedIndex]?.id
           currentItems = getItems(props.items)

@@ -1,22 +1,26 @@
 import uuid
 
 from pydantic_ai import RunContext
-from pydantic_ai.tools import ToolDefinition
 
 from app.agent.context import Dependencies
 from app.models.knowledge_base_document import SearchedDocument, SearchedDocumentsResult
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.constants import ATTACHED_FOLDERS, FOLDER_PATH
+from app.utils.logger import logger
 
+search_tool_prompt = f"""
+    Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc.
 
-async def prepare_search_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
-    filters_str = "|%TYCE%|".join(ctx.deps.search_filters)
-    tool_def.parameters_json_schema["properties"]["paths"]["enum"] = [filters_str]
-    return tool_def
+    When to call this tool:
+    - ALWAYS call when user has {ATTACHED_FOLDERS} in the most recent user message, search those folder to answer their questions
+    - Call when user explicitly asks to "search" or "find" documents
+    - Call when you need additional information from documents and {ATTACHED_FOLDERS} were mentioned in conversation
 
+    When NOT to call:
+    - User's question can be answered from chat history or your existing knowledge
+    - No folders attached and user hasn't asked to search the knowledge base
 
-async def search_tool(ctx: RunContext[Dependencies], queries: list[str], max_chunks: int, paths: str):
-    """
-    Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc. This tool could be triggered when user specifically asks to search for relevant past documents from a knowledge base. The search will be based on multiple `queries`. This information `queries` is extracted from user's messages/conversation from the current chat thread/history. User can also specify how many chunks they are searching for which will be the `max_chunks` parameter. The function call will return a list of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search. If someone is not asking a query and sending random message, reply that they need to specify proper query to search information.
+    The search will be based on multiple `queries`. This information `queries` is extracted from user's messages/conversation from the current chat thread/history. User can also specify how many chunks they are searching for which will be the `max_chunks` parameter. The function call will return a list of chunks/parts of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search. If someone is not asking a query and sending random message, reply with clarifications on what they are looking to search for.
 
     Use multiple queries when searching for a single subject that can be described in different ways, or when you want to cast a wider net to find relevant documents.
 
@@ -29,14 +33,22 @@ async def search_tool(ctx: RunContext[Dependencies], queries: list[str], max_chu
     Args:
         queries (list[str]): A list of query texts to search for in the knowledge base. These are based on user's messages from the chat thread/history about the project. The first part of each query should be a summary in full sentences which is used in semantic search, and second part is one sentence on a new line should be a list of keywords which is used in keyword search. Keywords should be related to the content we are searching for. The query text must be 4 sentences maximum. Just plain text, no markdown. The number of queries should be minimum 2 and maximum 4, and should cover the search topic from different angles. This query should only contain the DESCRIPTION of the query and no other filler text because it would be convert to embedding for semantic search and also would be used in keyword / full-text search, for example query can be 'Corporate NDA Contracts with large corporations in North America, can include templates of contracts, actual contracts and can be signed contracts. Keywords: NDA, MSA, master-service agreement, non-disclosure agreement, template, North America', and shouldn't include things like 'We are looking for X...' or 'query should contain Y...'.
         max_chunks (int): The maximum total number of chunks to return across all documents. Default to 40 for most queries. Use 40-60 for broad or complex queries requiring comprehensive results. Use 20-40 for simple or narrow queries.
-        paths (str): The paths to search for in the knowledge base. This is a string which contains list of paths separated by `|%TYCE%|` separator.
-    """
+        folder_search_paths (list[str]): List of folder paths to search in the knowledge base. Use the `{FOLDER_PATH}` values from {ATTACHED_FOLDERS} in the conversation. Pass empty list [] to search all documents. Examples: ["Sales/Q1/", "Marketing/"], or [] for all.
+"""
+
+
+async def search_tool(
+    ctx: RunContext[Dependencies], queries: list[str], max_chunks: int, folder_search_paths: list[str]
+):
+    logger.info(
+        f"Searching for documents with queries: {queries}, max_chunks: {max_chunks}, folder_search_paths: {folder_search_paths}"
+    )
     service = KnowledgeBaseService()
     result = await service.search_documents(
         user_id=uuid.UUID(ctx.deps.user_id),
         queries=queries,
         max_chunks=max_chunks,
-        path_prefixes=paths.split("|%TYCE%|"),
+        path_prefixes=folder_search_paths,
     )
 
     searched_documents = [
@@ -50,5 +62,9 @@ async def search_tool(ctx: RunContext[Dependencies], queries: list[str], max_chu
         )
         for i, doc in enumerate(result.documents)
     ]
+    logger.info(f"Searched documents: {searched_documents}")
 
     return SearchedDocumentsResult(searched_documents=searched_documents)
+
+
+search_tool.__doc__ = search_tool_prompt  # docstring couldn't accept f-strings, so assign manually...

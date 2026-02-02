@@ -63,6 +63,7 @@ export default function useAttachments() {
           old.map((oldFile) =>
             oldFile.documentId === attachmentId
               ? {
+                  type: "file" as const,
                   documentId: document.id,
                   name: file.name,
                   virtual_path: document.virtualPath,

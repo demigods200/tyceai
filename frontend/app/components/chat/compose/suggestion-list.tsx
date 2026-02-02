@@ -1,9 +1,10 @@
-import { S3Folder } from "@/services/allServices"
 import { useComposeStore } from "@/stores/compose-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
+import { IconFolder } from "@tabler/icons-react"
 import dayjs from "dayjs"
 
+import FileTypeIcon from "@/components/icons/file-type-icon"
 import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import { debouncePromise } from "@/lib/functions"
 import apiClient from "@/lib/ky"
@@ -63,7 +64,7 @@ function getAttachmentItems(query: string) {
       label: attachment.name,
       subtitle: attachment.virtual_path,
       path: attachment.virtual_path,
-      isFolder: false,
+      isFolder: attachment.type === "folder",
       updatedAt: "Attachment",
       isLongDocument: attachment.isLongDocument ?? false,
     }))
@@ -82,7 +83,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     depth: "0",
     limit: 20,
     sort_by: "most_recent",
-    include_folders: false,
+    include_folders: true,
   }
 
   const res = await apiClient
@@ -155,6 +156,11 @@ function SuggestionList({
               e.preventDefault()
               command(item)
             }}>
+            {item.isFolder ? (
+              <IconFolder className="size-4 text-primary shrink-0" />
+            ) : (
+              <FileTypeIcon name={item.label} className="size-4 shrink-0" />
+            )}
             <div className="flex-1 min-w-0">
               <div className="truncate font-medium text-gray-900">{item.label || item.path}</div>
               {item.subtitle && (

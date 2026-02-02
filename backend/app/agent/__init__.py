@@ -11,7 +11,15 @@ from app.agent.processors.truncate_history import create_truncate_history_proces
 from app.agent.tools import get_document_toolset, get_knowledge_base_toolset, get_search_toolset
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
-from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import (
+    ATTACHED_FOLDERS,
+    ATTACHMENT,
+    CONTEXT_PROMPT,
+    CURRENT_DOCUMENT,
+    FOLDER_PATH,
+    TEMPLATE_DOCUMENT,
+    USER_INSTRUCTIONS,
+)
 
 
 def base_instructions(ctx: RunContext[Dependencies]) -> str:
@@ -87,13 +95,25 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
         <search_tool>
             - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce documents.
-            - This tool can be triggered when user is asking to "Search" or "Find" documents.
-            - This tool will return the most relevant documents based on the given user's query.
+            - This tool will return the most relevant parts of most relevant documents based on the given user's query.
             - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
             - Results are limited by `max_chunks` (total chunks across all documents).
+            - You can use the `{FOLDER_PATH}` from {ATTACHED_FOLDERS} as the `folder_search_paths` parameter.
+
+
+            ## When to Call This Tool
+            - ALWAYS call this tool when user has {ATTACHED_FOLDERS} in the most recent user message
+            - Call this tool when user explicitly asks to "search" or "find" documents
+            - Call this tool when you need additional information from documents to answer the user's question and {ATTACHED_FOLDERS} were mentioned in the conversation
+            - You can call this tool multiple times if needed (e.g., different queries, refining search)
+
+            ## When NOT to Call This Tool
+            - User's question can be answered from information already in the chat history or from your existing knowledge.
+            - No folders are attached and user hasn't asked to search the knowledge base
 
             ## Multiple Queries
             - ALWAYS use 2-4 queries to maximize search coverage. Single queries miss relevant documents.
+            - Use 2 queries for a simple search query, and more up to 4 for more complex queries.
             - This tool runs multiple queries concurrently, then merges and deduplicates the results.
             - Each query should approach the same topic from a different angle:
               1. Use synonyms and alternative terminology (e.g., "NDA" vs "confidentiality agreement")

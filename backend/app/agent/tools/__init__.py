@@ -4,7 +4,7 @@ from pydantic_ai.toolsets import FunctionToolset
 from app.agent.context import Dependencies
 from app.agent.tools.edit_document import edit_document_tool
 from app.agent.tools.read import prepare_read_tool, read_tool
-from app.agent.tools.search import prepare_search_tool, search_tool
+from app.agent.tools.search import search_tool
 from app.agent.tools.style_document import style_document_tool
 
 
@@ -23,7 +23,6 @@ def get_search_toolset() -> FunctionToolset[Dependencies]:
                 strict=True,
                 docstring_format="google",
                 require_parameter_descriptions=True,
-                prepare=prepare_search_tool,
             ),
         ]
     )
