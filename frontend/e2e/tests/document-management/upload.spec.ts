@@ -221,7 +221,7 @@ test.describe("Document Management - Upload - Async tests", () => {
 
   test(
     "Upload file with reduced file size",
-    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM, "@debug"] },
+    { tag: [REGRESSION, DOCUMENT_MANAGEMENT, MEDIUM] },
     async ({ documentsPage, editorPage }) => {
       const originalFileName = "GHG_Assessment_RFP Questionnaire.docx"
       const originalFilePath = path.join(__dirname, "../../data/test-files", originalFileName)
