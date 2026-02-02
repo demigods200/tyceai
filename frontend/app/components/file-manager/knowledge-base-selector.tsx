@@ -368,7 +368,11 @@ export default function KnowledgeBaseSelector({
                             if (lastIndex !== -1) {
                               const start = Math.min(lastIndex, i)
                               const end = Math.max(lastIndex, i)
-                              const rangeFiles = files.slice(start, end + 1).filter((f) => isSelectable(f))
+                              const rangeFiles = files.slice(start, end + 1).filter((f) => {
+                                const fileIsAccepted =
+                                  f.isFolder || !accept || accept.includes(f.name.split(".").at(-1)!)
+                                return fileIsAccepted && isSelectable(f)
+                              })
                               setSelectedItems((old) => {
                                 const existingIds = new Set(old.map((item) => item.documentId))
                                 const newItems = rangeFiles
