@@ -1,7 +1,8 @@
 import { useState } from "react"
+import { useEditorStore } from "@/hooks/use-editor-store"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, uploadDocument } from "@/services/allServices"
-import { IconDatabaseImport, IconFileDescriptionFilled, IconFileImport, IconFolderFilled } from "@tabler/icons-react"
+import { IconCircleX, IconFileDescriptionFilled, IconFolderFilled, IconLoader2 } from "@tabler/icons-react"
 import { ImportIcon } from "lucide-react"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
@@ -9,9 +10,25 @@ import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-sele
 export default function BlankTab() {
   const [open, setOpen] = useState(false)
   const { openTab } = useWorkspace()
+  const documentStatus = useEditorStore((state) => state.documentStatus)
+  const setDocumentStatus = useEditorStore((store) => store.setDocumentStatus)
 
   return (
-    <div className="h-full flex flex-col items-center justify-center z-50 gap-6">
+    <div className="h-full flex flex-col items-center justify-center z-50 gap-6 relative">
+      {documentStatus && documentStatus?.status !== "loaded" ? (
+        <div
+          className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20 animate-in fade-in fill-mode-both delay-100"
+          aria-describedby="">
+          <div className="absolute inset-0" />
+          <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
+            {["loading", "importing", "exporting"].includes(documentStatus?.status ?? "") && (
+              <IconLoader2 className="animate-spin" />
+            )}
+            {documentStatus?.status === "error" && <IconCircleX />}
+            {documentStatus?.message}
+          </p>
+        </div>
+      ) : null}
       <button
         className="w-xs relative flex flex-col items-center rounded-lg border border-[#f2f2f2] p-8 shadow-sm transition-all cursor-pointer bg-gradient-to-l from-white to-[#FCFCFD] hover:shadow-md"
         onClick={() => {
@@ -37,6 +54,7 @@ export default function BlankTab() {
             if (!blob) {
               return
             }
+            setDocumentStatus({ status: "importing", message: `Importing ${blob.name}` })
             const meta = await uploadDocument(blob, S3Folder.DOCUMENTS)
             openTab({ documentId: meta.id })
           }}
