@@ -95,10 +95,9 @@ function reorderWithMatchingFolders(items: MentionItem[], query: string): Mentio
     const isMatchingFolder = item.isFolder && getFolderName(item.path).startsWith(normalizedQuery)
     if (isMatchingFolder && matchingFolders.length < MAX_MATCHING_FOLDERS) {
       matchingFolders.push(item)
-    } else if (!isMatchingFolder) {
+    } else {
       otherItems.push(item)
     }
-    // Skip matching folders beyond MAX_MATCHING_FOLDERS
   }
 
   if (matchingFolders.length === 0) return items
