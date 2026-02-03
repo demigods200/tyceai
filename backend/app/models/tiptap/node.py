@@ -735,45 +735,6 @@ class HorizontalRule(CustomModel):
         pass
 
 
-# class Page(CustomModel):
-#     class Attrs(CustomModel):
-#         pageHeight: float = Field(default=29.7)
-#         pageWidth: float = Field(default=21)
-#         marginTop: float = Field(default=2.54)
-#         marginBottom: float = Field(default=2.54)
-#         marginLeft: float = Field(default=2.54)
-#         marginRight: float = Field(default=2.54)
-#
-#         def get_html(self):
-#             return {
-#                 "data-page-height": str(self.pageHeight),
-#                 "data-page-width": str(self.pageWidth),
-#                 "data-margin-top": str(self.marginTop),
-#                 "data-margin-bottom": str(self.marginBottom),
-#                 "data-margin-left": str(self.marginLeft),
-#                 "data-margin-right": str(self.marginRight),
-#             }
-#
-#     type: Literal["page"] = Field(default="page")
-#     attrs: Attrs = Field(default=Attrs())
-#     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
-#
-#     def get_markdown(self):
-#         return "\n".join(map(lambda x: x.get_markdown(), self.content))
-#
-#     def get_html(self, with_id: bool = True):
-#         return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
-#
-#     def normalize_indentation(self):
-#         for node in self.content:
-#             if node.type == "bulletList" or node.type == "orderedList":
-#                 node.normalize_indentation(ListItem.Attrs(leftIndent=0))
-#
-#     def cleanup(self):
-#         for block in self.content:
-#             block.cleanup()
-
-
 class Document(CustomModel):
     class Attrs(CustomModel):
         pageHeight: float = Field(default=29.7)

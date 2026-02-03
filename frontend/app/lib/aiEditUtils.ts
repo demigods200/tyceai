@@ -57,7 +57,7 @@ export const getFormattedHTML = (editor?: Editor) => {
   const pageDom = serializer.serializeFragment(pageNode)
   const html = formatHTML(pageDom)
 
-  return html
+  return `<div>${html}</div>`
 }
 
 export function findNodePosById(doc: Node, nodeId: string) {
