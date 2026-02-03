@@ -359,19 +359,17 @@ class ChatService:
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
 
-        # 1. Attachments
-        attachments = [document.document_id for document in chat_request.attachments]
-        if attachments:
+        # 1. File attachments
+        file_attachment_ids = [att.document_id for att in chat_request.attachments if att.type == "file"]
+        if file_attachment_ids:
             async with AsyncSessionLocal.begin() as session:
-                # fetch all attachments and the current document in parallel
-                all_document_ids = attachments
                 access_condition = await self.kb_service._build_access_condition(
                     session, uuid.UUID(self.current_user.id), self.current_user.email
                 )
                 result = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
                         access_condition,
-                        KnowledgeBaseDocumentNew.id.in_(all_document_ids),
+                        KnowledgeBaseDocumentNew.id.in_(file_attachment_ids),
                     )
                 )
                 documents = result.all()
@@ -404,11 +402,11 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
-        # 5. Folder context (if user attached folders)
-        folder_paths = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
-        if folder_paths:
+        # 5. Folder attachments
+        folder_attachment_paths = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
+        if folder_attachment_paths:
             folders_context = format_as_xml(
-                folder_paths,
+                folder_attachment_paths,
                 root_tag=ATTACHED_FOLDERS.strip("<>"),
                 item_tag=FOLDER_PATH.strip("<>"),
             )

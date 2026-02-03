@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { type Attachment } from "@/stores/compose-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -31,17 +32,20 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
       return messages.map((message: MessageResponse) => ({
         ...message,
         attachments:
-          message.attachments?.map((attachment: string) => {
+          message.attachments?.map((attachment: string): Attachment => {
             if (attachment.startsWith("attachments-original/")) {
               return {
-                documentId: null,
+                type: "file",
                 name: attachment.split("/").at(-1)!,
                 virtual_path: attachment,
               }
             }
-            const documentId = attachment.split("|").at(0)!
-            const virtualPath = attachment.split("/").slice(1).join("/")
+            const parts = attachment.split("|")
+            const documentId = parts[0]
+            const virtualPath = parts[1]
+            const type = (parts[2] ?? "file") as "file" | "folder"
             return {
+              type,
               documentId,
               name: virtualPath.split("/").at(-1)!,
               virtual_path: virtualPath,
