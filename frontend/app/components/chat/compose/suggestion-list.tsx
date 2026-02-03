@@ -5,7 +5,7 @@ import { IconFolder } from "@tabler/icons-react"
 import dayjs from "dayjs"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
-import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_NAME, getDriveName } from "@/lib/constants"
 import { debouncePromise } from "@/lib/functions"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -23,6 +23,12 @@ type MentionItem = {
 const toRelativeTime = (date: string) => {
   if (!date) return ""
   return dayjs().to(dayjs.utc(dayjs.utc(date).toISOString()).toISOString())
+}
+
+function getMostRecentDate(dates: (string | null | undefined)[]): string {
+  const validDates = dates.filter((d): d is string => !!d)
+  if (validDates.length === 0) return ""
+  return validDates.reduce((latest, current) => (dayjs(current).isAfter(dayjs(latest)) ? current : latest))
 }
 
 function getTabItems(query: string) {
@@ -70,6 +76,34 @@ function getAttachmentItems(query: string) {
     }))
 }
 
+function getFolderName(path: string | undefined): string {
+  if (!path) return ""
+  const segments = path.split("/").filter(Boolean)
+  return segments.at(-1)?.toLowerCase() || ""
+}
+
+const MAX_MATCHING_FOLDERS = 3
+
+function reorderWithMatchingFolders(items: MentionItem[], query: string): MentionItem[] {
+  if (!query) return items
+
+  const normalizedQuery = query.toLowerCase().trim()
+  const matchingFolders: MentionItem[] = []
+  const otherItems: MentionItem[] = []
+
+  for (const item of items) {
+    const isMatchingFolder = item.isFolder && getFolderName(item.path).startsWith(normalizedQuery)
+    if (isMatchingFolder && matchingFolders.length < MAX_MATCHING_FOLDERS) {
+      matchingFolders.push(item)
+    } else {
+      otherItems.push(item)
+    }
+  }
+
+  if (matchingFolders.length === 0) return items
+  return [...matchingFolders, ...otherItems]
+}
+
 let inflight: AbortController | null = null
 async function fetchMentionItems(query: string): Promise<MentionItem[]> {
   if (inflight) inflight.abort()
@@ -96,22 +130,37 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     subtitle: d.path,
     path: d.path,
     isFolder: d.isFolder,
-    updatedAt: toRelativeTime(d.updatedAt ?? ""),
+    updatedAt: toRelativeTime(getMostRecentDate([d.lastOpenedAt, d.updatedAt, d.createdAt])),
     isLongDocument: d.isLongDocument ?? false,
   }))
 
-  const allItems = [...tabItems, ...attachmentItems, ...apiItems]
+  const reorderedApiItems = reorderWithMatchingFolders(apiItems, query)
+  const allItems = [...tabItems, ...attachmentItems, ...reorderedApiItems]
   const seenIds = new Set<string>()
-  return allItems
+  const deduplicatedItems = allItems
     .filter((item) => {
       if (!item.id || seenIds.has(item.id)) return false
       seenIds.add(item.id)
       return true
     })
-    .map((item) => ({
-      ...item,
-      subtitle: item.subtitle?.split("/").slice(1, -1).join("/") + "/",
-    }))
+    .map((item) => {
+      if (!item.subtitle) return { ...item, subtitle: "" }
+      const parts = item.subtitle.split("/")
+      if (parts.length <= 1) return { ...item, subtitle: "" }
+      // Convert root folder name (documents -> Personal, shared-drives -> Shared Drives)
+      const driveName = getDriveName(parts[0])
+      const folderParts = parts.slice(1, -1) // folders between root and filename
+      if (folderParts.length === 0) {
+        return { ...item, subtitle: `${driveName}/` }
+      }
+      if (folderParts.length <= 2) {
+        return { ...item, subtitle: `${driveName}/${folderParts.join("/")}/` }
+      }
+      // Truncate long paths: show root + ... + last folder
+      const lastFolder = folderParts[folderParts.length - 1]
+      return { ...item, subtitle: `${driveName}/.../${lastFolder}/` }
+    })
+  return deduplicatedItems
 }
 
 const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 100)
@@ -130,9 +179,9 @@ function SuggestionList({
   isLoading?: boolean
 }) {
   return (
-    <div className="min-w-56 max-w-96 max-h-84 overflow-auto">
+    <div className="min-w-56 max-w-[28rem] max-h-108 overflow-auto">
       {items.length === 0 ? (
-        <div className="min-w-56 max-w-96">
+        <div className="min-w-56 max-w-[28rem]">
           <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">
             <div className="flex-1 truncate">
               <div className="truncate text-gray-500">{isLoading ? "Loading..." : "No results"}</div>

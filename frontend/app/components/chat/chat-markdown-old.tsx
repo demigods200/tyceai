@@ -142,19 +142,22 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
               // Invalid URL, ignore
             }
 
-            // Folder mentions are not clickable
+            // Folder mentions are not clickable but use <a> for consistent copy-paste behavior
             if (isFolder) {
               return (
-                <span
-                  className={cn("mention", (aProps as any).className)}
+                <a
+                  href={href}
+                  onClick={(e) => e.preventDefault()}
+                  className={cn("mention !no-underline cursor-default", (aProps as any).className)}
                   aria-label={displayName}
                   data-type="mention"
                   data-id={id}
                   data-label={displayName}
                   data-path={path}
-                  data-is-folder="true">
+                  data-is-folder="true"
+                  rel="noopener">
                   @{displayName}
-                </span>
+                </a>
               )
             }
 

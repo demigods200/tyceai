@@ -759,16 +759,32 @@ class KnowledgeBaseService:
     async def update_last_opened(
         self, user_id: UUID, session: AsyncSession, document_id: str, user_email: str | None = None
     ):
-        """Update the last_opened_at timestamp for a document without changing updated_at."""
+        """Update the last_opened_at timestamp for a document and its parent folder without changing updated_at."""
         access_condition = await self._build_access_condition(session, user_id, user_email)
+        now = datetime.now()
+
+        # Update the document itself
         update_stmt = (
             update(KnowledgeBaseDocumentNew)
             .where(KnowledgeBaseDocumentNew.id == document_id, access_condition)
-            .values(
-                last_opened_at=datetime.now(), updated_at=KnowledgeBaseDocumentNew.updated_at  # preserve updated_at
-            )
+            .values(last_opened_at=now, updated_at=KnowledgeBaseDocumentNew.updated_at)
+            .returning(KnowledgeBaseDocumentNew.virtual_path)
         )
-        await session.execute(update_stmt)
+        result = await session.execute(update_stmt)
+        row = result.first()
+
+        if row and row.virtual_path:
+            # Derive parent folder path (e.g., "documents/reports/q1/file.docx" -> "documents/reports/q1/")
+            path_parts = row.virtual_path.split("/")
+            if len(path_parts) > 2:  # Must have at least root folder + parent folder + filename
+                parent_path = "/".join(path_parts[:-1]) + "/"
+                # Update parent folder's last_opened_at
+                parent_update_stmt = (
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.virtual_path == parent_path, access_condition)
+                    .values(last_opened_at=now, updated_at=KnowledgeBaseDocumentNew.updated_at)
+                )
+                await session.execute(parent_update_stmt)
 
     async def retry_ingestion(
         self,

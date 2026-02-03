@@ -31,8 +31,6 @@ from app.models.knowledge_base_document import (
     PresignedUploadResponse,
     RenameDocumentRequest,
     RenameDocumentResponse,
-    SearchKnowledgeBaseRequest,
-    SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
