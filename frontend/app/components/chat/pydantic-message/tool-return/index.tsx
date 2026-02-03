@@ -1,9 +1,10 @@
 import type { CommonProps, ModelMessage, ToolReturnPart } from "../types"
 import EditDocumentTool from "./edit-document-tool"
+import SearchTool from "./search-tool"
 import StyleDocumentTool from "./style-document-tool"
 
 const TOOL_MESSAGE_COMPONENTS = {
-  search_tool: null,
+  search_tool: SearchTool,
   read_pdf_tool: null,
   edit_tool: null,
   list_tool: null,

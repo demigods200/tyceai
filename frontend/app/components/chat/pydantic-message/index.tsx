@@ -174,15 +174,7 @@ function PydanticMessage({ isLast, isLoading, ...props }: Props) {
             const key = `${props.id}-${idx}`
             switch (part.part_kind) {
               case "text":
-                return props.parentMessage ? (
-                  <TextPart
-                    key={key}
-                    {...part}
-                    isLast={isLast && isLastPart}
-                    isLoading={isLoading}
-                    parentMessage={props.parentMessage}
-                  />
-                ) : null
+                return <TextPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
               case "tool-call":
                 return (
                   <ToolCallPart
