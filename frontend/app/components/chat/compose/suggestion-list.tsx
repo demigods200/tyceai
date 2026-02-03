@@ -82,21 +82,27 @@ function getFolderName(path: string | undefined): string {
   return segments.at(-1)?.toLowerCase() || ""
 }
 
-function reorderWithMatchingFolder(items: MentionItem[], query: string): MentionItem[] {
+const MAX_MATCHING_FOLDERS = 3
+
+function reorderWithMatchingFolders(items: MentionItem[], query: string): MentionItem[] {
   if (!query) return items
 
   const normalizedQuery = query.toLowerCase().trim()
-  const matchingFolderIndex = items.findIndex(
-    (item) => item.isFolder && getFolderName(item.path).startsWith(normalizedQuery),
-  )
+  const matchingFolders: MentionItem[] = []
+  const otherItems: MentionItem[] = []
 
-  // Not found or already first - no reordering needed
-  if (matchingFolderIndex <= 0) return items
+  for (const item of items) {
+    const isMatchingFolder = item.isFolder && getFolderName(item.path).startsWith(normalizedQuery)
+    if (isMatchingFolder && matchingFolders.length < MAX_MATCHING_FOLDERS) {
+      matchingFolders.push(item)
+    } else if (!isMatchingFolder) {
+      otherItems.push(item)
+    }
+    // Skip matching folders beyond MAX_MATCHING_FOLDERS
+  }
 
-  // Move matching folder to the front
-  const matchingFolder = items[matchingFolderIndex]
-  const otherItems = items.filter((_, index) => index !== matchingFolderIndex)
-  return [matchingFolder, ...otherItems]
+  if (matchingFolders.length === 0) return items
+  return [...matchingFolders, ...otherItems]
 }
 
 let inflight: AbortController | null = null
@@ -129,10 +135,10 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     isLongDocument: d.isLongDocument ?? false,
   }))
 
-  const reorderedApiItems = reorderWithMatchingFolder(apiItems, query)
+  const reorderedApiItems = reorderWithMatchingFolders(apiItems, query)
   const allItems = [...tabItems, ...attachmentItems, ...reorderedApiItems]
   const seenIds = new Set<string>()
-  return allItems
+  const deduplicatedItems = allItems
     .filter((item) => {
       if (!item.id || seenIds.has(item.id)) return false
       seenIds.add(item.id)
@@ -155,6 +161,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
       const lastFolder = folderParts[folderParts.length - 1]
       return { ...item, subtitle: `${driveName}/.../${lastFolder}/` }
     })
+  return deduplicatedItems
 }
 
 const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 100)
