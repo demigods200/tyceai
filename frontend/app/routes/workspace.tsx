@@ -114,7 +114,7 @@ export default function Workspace(_props: Route.ComponentProps) {
               <ChatMessages chatId={chatId} isStreaming={isLoading} />
               <div className="container max-w-4xl mx-auto p-4 pt-0">
                 <ComposeMessage
-                  placeholder="Ask Anything, use + to add documents"
+                  placeholder="Ask anything, use + button or @ to add documents"
                   sendMessage={sendMessage}
                   stopGeneration={stopGeneration}
                   isLoading={isLoading}
