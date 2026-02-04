@@ -32,7 +32,7 @@ function formatPath(path: string, maxLength: number = 40): string {
 
 export default function SearchToolCall({ isLast, args, tool_name }: CommonProps & ToolCallPart) {
   const search_filters = (args?.folder_search_paths ?? []).filter(Boolean)
-  const isLoading = search_filters.length === 0
+  const isStreaming = args?.folder_search_paths === undefined
   return (
     <div
       data-testid="knowledge-tool-message"
@@ -45,8 +45,10 @@ export default function SearchToolCall({ isLast, args, tool_name }: CommonProps 
           <AccordionTrigger className="flex items-center justify-between transition-all font-semibold [&[data-state=open]>svg:first-child]:rotate-90 text-sm text-gray-500 data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer">
             <IconChevronRight className="size-5 shrink-0 transition-transform duration-200" />
             <IconBook className="size-5 mr-1" />
-            {isLoading ? (
+            {isStreaming ? (
               <span>Searching in…</span>
+            ) : search_filters.length === 0 ? (
+              <span>Searching in All Documents</span>
             ) : search_filters.length === 1 ? (
               <Tooltip>
                 <TooltipTrigger asChild>

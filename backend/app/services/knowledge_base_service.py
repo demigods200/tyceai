@@ -1509,10 +1509,11 @@ class KnowledgeBaseService:
             file_types[ext] = file_types.get(ext, 0) + 1
 
         file_count = f"{len(files)}+" if truncated else str(len(files))
-        stats = f"{file_count} files, {len(folders)} folders"
+        file_stats = f"{file_count} files"
         if file_types:
             top_types = sorted(file_types.items(), key=lambda x: -x[1])[:4]
-            stats += f" ({', '.join(f'{n} {ext.upper()}' for ext, n in top_types)})"
+            file_stats += f" ({', '.join(f'{n} {ext.upper()}' for ext, n in top_types)})"
+        stats = f"{file_stats}, {len(folders)} folders"
 
         # Build tree
         tree = self._build_tree_string(folder_path, documents)

@@ -406,6 +406,7 @@ class ChatService:
         folder_attachment_paths = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
         if folder_attachment_paths:
             folder_contexts = []
+            path_tag = FOLDER_PATH.strip("<>")
             async with AsyncSessionLocal.begin() as session:
                 for folder_path in folder_attachment_paths:
                     try:
@@ -416,16 +417,17 @@ class ChatService:
                             user_email=self.current_user.email,
                         )
                         folder_contexts.append(
-                            f"<folder>\n<path>{data['path']}</path>\n<stats>{data['stats']}</stats>\n"
-                            f"<structure>\n{data['tree']}\n</structure>\n</folder>"
+                            format_as_xml(
+                                {path_tag: data["path"], "stats": data["stats"], "structure": data["tree"]},
+                                root_tag="folder",
+                            )
                         )
                     except Exception as e:
                         logger.warning(f"Failed to get folder context for {folder_path}: {e}")
-                        # Fallback to just the path if context fetching fails
-                        folder_contexts.append(f"<folder><path>{folder_path}</path></folder>")
+                        folder_contexts.append(format_as_xml({path_tag: folder_path}, root_tag="folder"))
 
-            tag = ATTACHED_FOLDERS.strip("<>")
-            user_contents.append(f"<{tag}>\n" + "\n".join(folder_contexts) + f"\n</{tag}>")
+            user_contents.append(format_as_xml(folder_contexts, root_tag=ATTACHED_FOLDERS.strip("<>")))
+            logger.info(f"Folder contexts: {user_contents}")
 
         # 6. User message
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
