@@ -16,10 +16,10 @@ const ExtendedTableCell = TableCell.extend({
         default: null,
         parseHTML(element) {
           const colwidth = element.getAttribute("colwidth")
-          if (!colwidth || colwidth.endsWith("%")) {
+          if (!colwidth || colwidth.includes("%")) {
             return null
           }
-          return convertCSSUnits(colwidth, "px")
+          return colwidth.split(",").map((c) => convertCSSUnits(c, "px"))
         },
       },
       rowspan: {
