@@ -427,7 +427,6 @@ class ChatService:
                         folder_contexts.append(format_as_xml({path_tag: folder_path}, root_tag="folder"))
 
             user_contents.append(format_as_xml(folder_contexts, root_tag=ATTACHED_FOLDERS.strip("<>")))
-            logger.info(f"Folder contexts: {user_contents}")
 
         # 6. User message
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
