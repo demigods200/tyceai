@@ -139,7 +139,8 @@
         min-width: 1em;
         position: relative;
         vertical-align: top;
-        overflow: clip;
+        overflow: auto;
+        max-height: var(--page-max-height);
       }
 
       td:has(div:only-child),
