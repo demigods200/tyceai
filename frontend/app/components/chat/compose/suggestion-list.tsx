@@ -153,10 +153,10 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
       if (folderParts.length === 0) {
         return { ...item, subtitle: `${driveName}/` }
       }
-      if (folderParts.length <= 2) {
-        return { ...item, subtitle: `${driveName}/${folderParts.join("/")}/` }
+      if (folderParts.length === 1) {
+        return { ...item, subtitle: `${driveName}/${folderParts[0]}/` }
       }
-      // Truncate long paths: show root + ... + last folder
+      // Truncate long paths (2+ folders): show root + ... + last folder
       const lastFolder = folderParts[folderParts.length - 1]
       return { ...item, subtitle: `${driveName}/.../${lastFolder}/` }
     })
@@ -214,11 +214,7 @@ function SuggestionList({
               <div className="truncate font-medium text-gray-900">{item.label || item.path}</div>
               {item.subtitle && (
                 <div className="flex items-center gap-2 text-xs text-gray-500">
-                  <div
-                    className="flex-1 min-w-0 overflow-hidden whitespace-nowrap text-left"
-                    style={{ direction: "rtl", textAlign: "left" }}>
-                    <span style={{ direction: "ltr" }}>{item.subtitle}</span>
-                  </div>
+                  <div className="flex-1 min-w-0 truncate">{item.subtitle}</div>
                   {item.updatedAt && <div className="shrink-0">{item.updatedAt}</div>}
                 </div>
               )}

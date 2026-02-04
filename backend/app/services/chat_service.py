@@ -402,15 +402,31 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
-        # 5. Folder attachments
+        # 5. Folder attachments with tree structure
         folder_attachment_paths = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
         if folder_attachment_paths:
-            folders_context = format_as_xml(
-                folder_attachment_paths,
-                root_tag=ATTACHED_FOLDERS.strip("<>"),
-                item_tag=FOLDER_PATH.strip("<>"),
-            )
-            user_contents.append(folders_context)
+            folder_contexts = []
+            path_tag = FOLDER_PATH.strip("<>")
+            async with AsyncSessionLocal.begin() as session:
+                for folder_path in folder_attachment_paths:
+                    try:
+                        data = await self.kb_service.get_folder_context(
+                            user_id=uuid.UUID(self.current_user.id),
+                            session=session,
+                            folder_path=folder_path,
+                            user_email=self.current_user.email,
+                        )
+                        folder_contexts.append(
+                            format_as_xml(
+                                {path_tag: data["path"], "stats": data["stats"], "structure": data["tree"]},
+                                root_tag="folder",
+                            )
+                        )
+                    except Exception as e:
+                        logger.warning(f"Failed to get folder context for {folder_path}: {e}")
+                        folder_contexts.append(format_as_xml({path_tag: folder_path}, root_tag="folder"))
+
+            user_contents.append(format_as_xml(folder_contexts, root_tag=ATTACHED_FOLDERS.strip("<>")))
 
         # 6. User message
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
@@ -420,12 +436,11 @@ class ChatService:
         if toolset_choice and "edit" in toolset_choice:
             # Generate mode: MUST use edit tool, don't allow search
             tool_instructions = f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. "
-            tool_instructions += f"You could do calls to '{search_tool.__name__}' or '{read_pdf_tool.__name__}' tool only if you are very sure you need to."
             tool_instructions += f"\nAfter you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation."
             tool_instructions += "\nDo NOT stop before making a tool call."
         else:
             # No edit tool: agent decides whether to use search tool or respond directly
-            tool_instructions = f"You must not call the '{edit_document_tool.__name__}' tool. "
+            tool_instructions = f"You MUST NOT call the '{edit_document_tool.__name__}' tool. "
             tool_instructions += "Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
 
