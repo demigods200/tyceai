@@ -12,7 +12,7 @@ search_tool_prompt = f"""
     Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc.
 
     When to call this tool:
-    - ALWAYS call when user has {ATTACHED_FOLDERS} in the most recent user message, search those folder to answer their questions
+    - MUST ALWAYS call when user has {ATTACHED_FOLDERS} in the most recent user message, search those folders to answer their questions
     - Call when user explicitly asks to "search" or "find" documents
     - Call when you need additional information from documents and {ATTACHED_FOLDERS} were mentioned in conversation
 
