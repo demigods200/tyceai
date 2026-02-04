@@ -20,12 +20,7 @@ async def prepare_read_pdf_tool(ctx: RunContext[Dependencies], tool_def: ToolDef
     return tool_def
 
 
-async def read_pdf_tool(
-    ctx: RunContext[Dependencies],
-    document_id: str,
-    pages: list[int],
-) -> ToolReturn:
-    """
+read_pdf_tool_prompt = f"""
     Read specific pages from an attached document.
 
     Use this tool to read pages from a long document when you need more context
@@ -58,7 +53,14 @@ async def read_pdf_tool(
         ToC: `1. Executive Summary [1-3]`, `2. Technical Approach [8-12]`, `3. Pricing [13-18]`
         Query: "Summarize this proposal"
         - read_pdf_tool(document_id="00000000-0000-0000-0000-000000000000", pages=[1, 2, 3, 13, 14, 15, 16, 17, 18])  // Key sections
-    """
+"""
+
+
+async def read_pdf_tool(
+    ctx: RunContext[Dependencies],
+    document_id: str,
+    pages: list[int],
+) -> ToolReturn:
     try:
         doc_uuid = uuid.UUID(document_id)
     except ValueError as err:
@@ -121,3 +123,6 @@ async def read_pdf_tool(
                 "content": full_content,
             }
         )
+
+
+read_pdf_tool.__doc__ = read_pdf_tool_prompt
