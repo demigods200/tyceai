@@ -116,6 +116,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
             - Results are limited by `max_chunks` (total chunks across all documents).
             - You can use the `{FOLDER_PATH}` from {ATTACHED_FOLDERS} as the `folder_search_paths` parameter.
+            - When {ATTACHED_FOLDERS} appear in the LATEST user message, pass ALL `{FOLDER_PATH}` values to `folder_search_paths`. For follow-up searches, you may be selective.
 
 
             ## When to Call This Tool
