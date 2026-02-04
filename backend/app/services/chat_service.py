@@ -426,7 +426,12 @@ class ChatService:
                         logger.warning(f"Failed to get folder context for {folder_path}: {e}")
                         folder_contexts.append(format_as_xml({path_tag: folder_path}, root_tag="folder"))
 
-            user_contents.append(format_as_xml(folder_contexts, root_tag=ATTACHED_FOLDERS.strip("<>")))
+            # Join pre-formatted XML strings directly to avoid escaping by format_as_xml
+            attached_folders_tag = ATTACHED_FOLDERS.strip("<>")
+            attached_folders_xml = (
+                f"<{attached_folders_tag}>\n" + "\n".join(folder_contexts) + f"\n</{attached_folders_tag}>"
+            )
+            user_contents.append(attached_folders_xml)
 
         # 6. User message
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
