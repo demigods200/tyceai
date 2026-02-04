@@ -10,7 +10,6 @@ from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.processors.truncate_history import create_truncate_history_processor
 from app.agent.tools import get_document_toolset, get_knowledge_base_toolset, get_search_toolset
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
-from app.agent.tools.read_pdf import read_pdf_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
 from app.utils.constants import (
@@ -96,7 +95,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         </tool_selection_and_planning>
 
         <tyce_citations>
-            - When generating a response after {search_tool.__name__} (i.e. after '<searched_documents>' content), you MUST add in-line 'Tyce Citations' (aka references) to the original documents.
+            - When generating a response after {search_tool.__name__} (i.e. after '<searched_documents>' content), you MUST add in-line 'Tyce Citations' (aka references) to the original documents. Don't use it in other cases, only after {search_tool.__name__} tool call.
             - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
             - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
             - Use link format `[n](tyce://doc/<document_id>?name=<url_encoded_name>&chunk=<chunk_index>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
