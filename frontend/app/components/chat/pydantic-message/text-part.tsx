@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils"
 import ChatMarkdown from "../chat-markdown-old"
-import type { CommonProps, TextPart } from "./types"
+import type { CommonProps, TextPart as TextPartType } from "./types"
 
-export default function TextPart({ content }: CommonProps & TextPart) {
+export default function TextPart({ content }: CommonProps & TextPartType) {
   if (!content) {
     return null
   }

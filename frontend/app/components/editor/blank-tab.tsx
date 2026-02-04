@@ -20,7 +20,7 @@ export default function BlankTab() {
           className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20 animate-in fade-in fill-mode-both delay-100"
           aria-describedby="">
           <div className="absolute inset-0" />
-          <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
+          <p className="flex gap-2 p-4 justify-center items-center ring-0 bg-white max-w-max rounded-lg">
             {["loading", "importing", "exporting"].includes(documentStatus?.status ?? "") && (
               <IconLoader2 className="animate-spin" />
             )}
