@@ -4,7 +4,7 @@ import TableCell from "@tiptap/extension-table-cell"
 import { Plugin, Transaction } from "@tiptap/pm/state"
 import { TableMap } from "@tiptap/pm/tables"
 
-import { cmToPixels, ptToPixels } from "@/lib/docx/utils"
+import { cmToPixels, convertCSSUnits, ptToPixels } from "@/lib/docx/utils"
 
 const ExtendedTableCell = TableCell.extend({
   selectable: false,
@@ -12,6 +12,16 @@ const ExtendedTableCell = TableCell.extend({
     return {
       ...this.parent?.(),
       ...extendedAttrs,
+      colwidth: {
+        default: null,
+        parseHTML(element) {
+          const colwidth = element.getAttribute("colwidth")
+          if (!colwidth || colwidth.includes("%")) {
+            return null
+          }
+          return colwidth.split(",").map((c) => convertCSSUnits(c, "px"))
+        },
+      },
       rowspan: {
         default: 1,
         renderHTML({ rowspan }) {
