@@ -1467,66 +1467,59 @@ class KnowledgeBaseService:
         session: AsyncSession,
         folder_path: str,
         user_email: str | None = None,
-        depth: int = 2,
-        limit: int = 40,
+        max_depth: int = 2,
+        limit: int = 50,
     ) -> dict:
         """
-        Get lightweight folder context for the agent.
-        Uses most recent files with limited depth - scalable to large folders.
-
-        Returns:
-            {
-                "path": "documents/Sales/",
-                "stats": "12 files, 3 folders (5 PDF, 4 DOCX, 3 XLSX)",
-                "tree": "Sales/\n├── Q1/\n│   └── Report.pdf\n..."
-            }
+        Get folder context for the agent with breadth-first ordering.
+        Queries each depth level separately: all depth-1 items before depth-2, etc.
         """
-        # Ensure path ends with / for consistent matching
-        if not folder_path.endswith("/"):
-            folder_path += "/"
+        folder_path = folder_path.rstrip("/")  # Required for correct depth calculation
+        documents: list[FileResponse] = []
+        truncated = False
 
-        # Fetch most recent files with limited depth
-        documents, has_more = await self.list_documents(
-            user_id=user_id,
-            session=session,
-            sort_by=ListDocumentsSortBy.MOST_RECENT,
-            order=OrderDirection.DESC,
-            limit=limit,
-            include_folders=True,
-            include_pending=True,
-            path=folder_path,
-            depth=depth,
-            user_email=user_email,
-        )
+        for depth in range(1, max_depth + 1):
+            remaining = limit - len(documents)
+            if remaining <= 0:
+                break
 
-        # Build stats from fetched items
+            docs, has_more = await self.list_documents(
+                user_id=user_id,
+                session=session,
+                sort_by=ListDocumentsSortBy.FILE_NAME,
+                order=OrderDirection.ASC,
+                limit=remaining,
+                include_folders=True,
+                include_pending=True,
+                path=folder_path,
+                depth=depth,
+                user_email=user_email,
+            )
+            documents.extend(docs)
+            if has_more:
+                truncated = True
+                break
+
+        # Build stats
         files = [d for d in documents if not d.isFolder]
         folders = [d for d in documents if d.isFolder]
-
         file_types: dict[str, int] = {}
         for f in files:
             ext = Path(f.name).suffix.lower().lstrip(".") or "other"
             file_types[ext] = file_types.get(ext, 0) + 1
 
-        # Format stats string
-        file_count = f"{len(files)}+" if has_more else str(len(files))
-        stats_str = f"{file_count} files, {len(folders)} folders"
+        file_count = f"{len(files)}+" if truncated else str(len(files))
+        stats = f"{file_count} files, {len(folders)} folders"
         if file_types:
-            # Show top 4 file types sorted by count
-            types_sorted = sorted(file_types.items(), key=lambda x: -x[1])[:4]
-            types_str = ", ".join(f"{count} {ext.upper()}" for ext, count in types_sorted)
-            stats_str += f" ({types_str})"
+            top_types = sorted(file_types.items(), key=lambda x: -x[1])[:4]
+            stats += f" ({', '.join(f'{n} {ext.upper()}' for ext, n in top_types)})"
 
-        # Build tree string
-        tree_str = self._build_tree_string(folder_path, documents)
-        if has_more:
-            tree_str += f"\n... (showing {limit} most recent, folder may contain more)"
+        # Build tree
+        tree = self._build_tree_string(folder_path, documents)
+        if truncated:
+            tree += f"\n... (showing {len(documents)} items, folder may contain more)"
 
-        return {
-            "path": folder_path,
-            "stats": stats_str,
-            "tree": tree_str,
-        }
+        return {"path": f"{folder_path}/", "stats": stats, "tree": tree}
 
     async def rename_document_or_folder(
         self,

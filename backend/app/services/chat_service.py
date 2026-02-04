@@ -409,37 +409,23 @@ class ChatService:
             async with AsyncSessionLocal.begin() as session:
                 for folder_path in folder_attachment_paths:
                     try:
-                        folder_data = await self.kb_service.get_folder_context(
+                        data = await self.kb_service.get_folder_context(
                             user_id=uuid.UUID(self.current_user.id),
                             session=session,
                             folder_path=folder_path,
                             user_email=self.current_user.email,
-                            depth=2,
-                            limit=50,
                         )
-                        folder_xml = dedent(
-                            f"""
-                            <folder>
-                                <path>{folder_data['path']}</path>
-                                <stats>{folder_data['stats']}</stats>
-                                <tree_structure>
-{folder_data['tree']}
-                                </tree_structure>
-                            </folder>
-                        """
-                        ).strip()
-                        folder_contexts.append(folder_xml)
+                        folder_contexts.append(
+                            f"<folder>\n<path>{data['path']}</path>\n<stats>{data['stats']}</stats>\n"
+                            f"<structure>\n{data['tree']}\n</structure>\n</folder>"
+                        )
                     except Exception as e:
                         logger.warning(f"Failed to get folder context for {folder_path}: {e}")
                         # Fallback to just the path if context fetching fails
                         folder_contexts.append(f"<folder><path>{folder_path}</path></folder>")
 
-            folders_context = (
-                f"<{ATTACHED_FOLDERS.strip('<>')}>\n"
-                + "\n".join(folder_contexts)
-                + f"\n</{ATTACHED_FOLDERS.strip('<>')}>"
-            )
-            user_contents.append(folders_context)
+            tag = ATTACHED_FOLDERS.strip("<>")
+            user_contents.append(f"<{tag}>\n" + "\n".join(folder_contexts) + f"\n</{tag}>")
 
         # 6. User message
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
