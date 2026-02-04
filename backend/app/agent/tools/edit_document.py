@@ -69,6 +69,7 @@ content_prompt = """
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.
             - NEVER output JSON in content; Always use html instead.
             - DO NOT output anything other than HTML.
+            - DO NOT output any Tyce Citations
 """
 
 

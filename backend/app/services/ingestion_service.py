@@ -635,6 +635,7 @@ class IngestionService:
 
             REQUIREMENT: Generate AT MINIMUM {min_entries} entries.
             Distribute entries roughly evenly across the document from start to end.
+            Cover the ENTIRE document from start to finish - don't skip any major sections
 
             <chunk_contexts>
             {contexts_text}
