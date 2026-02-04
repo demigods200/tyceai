@@ -28,7 +28,9 @@ search_tool_prompt = f"""
 
     Make the answers concise and readable. Use numbering, lists or paragraph to make the content easily digestible.
 
-    If you don't have any data regarding it, reply that you can't find anything related to their query in Documents, please try again with another query. In your subsequent response, you can mention file names of the documents but don't mention the full file paths of the documents.
+    If you didn't find any documents related to their query, reply that you can't find anything related to their query in Documents, and suggest the user to refine their query.
+
+    In your subsequent response, you can mention file names or folder names of the documents but don't mention the full file paths of the documents.
 
     Args:
         queries (list[str]): A list of query texts to search for in the knowledge base. These are based on user's messages from the chat thread/history about the project. The first part of each query should be a summary in full sentences which is used in semantic search, and second part is one sentence on a new line should be a list of keywords which is used in keyword search. Keywords should be related to the content we are searching for. The query text must be 4 sentences maximum. Just plain text, no markdown. The number of queries should be minimum 2 and maximum 4, and should cover the search topic from different angles. This query should only contain the DESCRIPTION of the query and no other filler text because it would be convert to embedding for semantic search and also would be used in keyword / full-text search, for example query can be 'Corporate NDA Contracts with large corporations in North America, can include templates of contracts, actual contracts and can be signed contracts. Keywords: NDA, MSA, master-service agreement, non-disclosure agreement, template, North America', and shouldn't include things like 'We are looking for X...' or 'query should contain Y...'.

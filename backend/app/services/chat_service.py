@@ -402,13 +402,42 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
-        # 5. Folder attachments
+        # 5. Folder attachments with tree structure
         folder_attachment_paths = [att.virtual_path for att in chat_request.attachments if att.type == "folder"]
         if folder_attachment_paths:
-            folders_context = format_as_xml(
-                folder_attachment_paths,
-                root_tag=ATTACHED_FOLDERS.strip("<>"),
-                item_tag=FOLDER_PATH.strip("<>"),
+            folder_contexts = []
+            async with AsyncSessionLocal.begin() as session:
+                for folder_path in folder_attachment_paths:
+                    try:
+                        folder_data = await self.kb_service.get_folder_context(
+                            user_id=uuid.UUID(self.current_user.id),
+                            session=session,
+                            folder_path=folder_path,
+                            user_email=self.current_user.email,
+                            depth=2,
+                            limit=50,
+                        )
+                        folder_xml = dedent(
+                            f"""
+                            <folder>
+                                <path>{folder_data['path']}</path>
+                                <stats>{folder_data['stats']}</stats>
+                                <tree_structure>
+{folder_data['tree']}
+                                </tree_structure>
+                            </folder>
+                        """
+                        ).strip()
+                        folder_contexts.append(folder_xml)
+                    except Exception as e:
+                        logger.warning(f"Failed to get folder context for {folder_path}: {e}")
+                        # Fallback to just the path if context fetching fails
+                        folder_contexts.append(f"<folder><path>{folder_path}</path></folder>")
+
+            folders_context = (
+                f"<{ATTACHED_FOLDERS.strip('<>')}>\n"
+                + "\n".join(folder_contexts)
+                + f"\n</{ATTACHED_FOLDERS.strip('<>')}>"
             )
             user_contents.append(folders_context)
 

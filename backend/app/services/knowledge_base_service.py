@@ -1407,6 +1407,127 @@ class KnowledgeBaseService:
 
         return items
 
+    def _build_tree_string(self, folder_path: str, documents: list[FileResponse]) -> str:
+        """
+        Build a tree-like string representation from a list of FileResponse items.
+
+        Example output:
+            Sales/
+            ├── Q1/
+            │   ├── Contract.pdf
+            │   └── Proposal.docx
+            └── Overview.pdf
+        """
+        if not documents:
+            return ""
+
+        root = Path(folder_path.rstrip("/"))
+        root_name = root.name or folder_path.rstrip("/")
+
+        # Build a nested dict structure for the tree
+        tree: dict = {}
+        for doc in documents:
+            doc_path = Path(doc.path.rstrip("/"))
+            try:
+                relative = doc_path.relative_to(root)
+            except ValueError:
+                continue
+
+            parts = list(relative.parts)
+            current = tree
+            for i, part in enumerate(parts):
+                is_last_part = i == len(parts) - 1
+                if part not in current:
+                    current[part] = {"_is_folder": doc.isFolder if is_last_part else True, "_children": {}}
+                current = current[part]["_children"]
+
+        # Render the tree structure
+        lines = [f"{root_name}/"]
+
+        def render_level(node: dict, prefix: str = "") -> None:
+            items = sorted(node.items(), key=lambda x: (not x[1].get("_is_folder", False), x[0].lower()))
+            for i, (name, data) in enumerate(items):
+                is_last = i == len(items) - 1
+                connector = "└── " if is_last else "├── "
+                display_name = f"{name}/" if data.get("_is_folder") and data["_children"] else name
+                if data.get("_is_folder") and not data["_children"]:
+                    display_name = f"{name}/"
+                lines.append(f"{prefix}{connector}{display_name}")
+
+                if data["_children"]:
+                    new_prefix = prefix + ("    " if is_last else "│   ")
+                    render_level(data["_children"], new_prefix)
+
+        render_level(tree)
+        return "\n".join(lines)
+
+    async def get_folder_context(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+        folder_path: str,
+        user_email: str | None = None,
+        depth: int = 2,
+        limit: int = 40,
+    ) -> dict:
+        """
+        Get lightweight folder context for the agent.
+        Uses most recent files with limited depth - scalable to large folders.
+
+        Returns:
+            {
+                "path": "documents/Sales/",
+                "stats": "12 files, 3 folders (5 PDF, 4 DOCX, 3 XLSX)",
+                "tree": "Sales/\n├── Q1/\n│   └── Report.pdf\n..."
+            }
+        """
+        # Ensure path ends with / for consistent matching
+        if not folder_path.endswith("/"):
+            folder_path += "/"
+
+        # Fetch most recent files with limited depth
+        documents, has_more = await self.list_documents(
+            user_id=user_id,
+            session=session,
+            sort_by=ListDocumentsSortBy.MOST_RECENT,
+            order=OrderDirection.DESC,
+            limit=limit,
+            include_folders=True,
+            include_pending=True,
+            path=folder_path,
+            depth=depth,
+            user_email=user_email,
+        )
+
+        # Build stats from fetched items
+        files = [d for d in documents if not d.isFolder]
+        folders = [d for d in documents if d.isFolder]
+
+        file_types: dict[str, int] = {}
+        for f in files:
+            ext = Path(f.name).suffix.lower().lstrip(".") or "other"
+            file_types[ext] = file_types.get(ext, 0) + 1
+
+        # Format stats string
+        file_count = f"{len(files)}+" if has_more else str(len(files))
+        stats_str = f"{file_count} files, {len(folders)} folders"
+        if file_types:
+            # Show top 4 file types sorted by count
+            types_sorted = sorted(file_types.items(), key=lambda x: -x[1])[:4]
+            types_str = ", ".join(f"{count} {ext.upper()}" for ext, count in types_sorted)
+            stats_str += f" ({types_str})"
+
+        # Build tree string
+        tree_str = self._build_tree_string(folder_path, documents)
+        if has_more:
+            tree_str += f"\n... (showing {limit} most recent, folder may contain more)"
+
+        return {
+            "path": folder_path,
+            "stats": stats_str,
+            "tree": tree_str,
+        }
+
     async def rename_document_or_folder(
         self,
         session: AsyncSession,
