@@ -10,6 +10,7 @@ from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.processors.truncate_history import create_truncate_history_processor
 from app.agent.tools import get_document_toolset, get_knowledge_base_toolset, get_search_toolset
 from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
+from app.agent.tools.search import search_tool
 from app.config import settings
 from app.utils.constants import (
     ATTACHED_FOLDERS,
@@ -93,6 +94,22 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - For 'edit_document_tool': Continue calling 'edit_document_tool' consecutively until '{USER_INSTRUCTIONS}' is fully satisfied.
         </tool_selection_and_planning>
 
+        <tyce_citations>
+            - When generating a response after {search_tool.__name__} (i.e. after '<searched_documents>' content), you MUST add in-line 'Tyce Citations' (aka references) to the original documents. Don't use it in other cases, only after {search_tool.__name__} tool call.
+            - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
+            - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
+            - Use link format `[n](tyce://doc/<document_id>?name=<url_encoded_name>&chunk=<chunk_index>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
+            - Never output just `[n]`, citation index `n` MUST correspond to the `document_index` of the source document in the previous <searched_documents> message.
+            - The inline citation should appear at the end of the sentence or paragraph where the fact/statement/excerpt was generated.
+            - DO NOT use citations in any other tool calls except the assistant's response.
+
+            <citation_example>
+            The agreement incorporates the SOW and attached terms [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c?name=Master%20Agreement.pdf&chunk=13) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a?name=Terms%20and%20Conditions.docx&chunk=46).
+
+            SOW Services: This section describes the implementation services [3](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1?name=SOW%20Document%20-%20Signed.pdf&chunk=2).
+            </citation_example>
+        </tyce_citations>
+
         <search_tool>
             - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce documents.
             - This tool will return the most relevant parts of most relevant documents based on the given user's query.
@@ -102,7 +119,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
 
             ## When to Call This Tool
-            - ALWAYS call this tool when user has {ATTACHED_FOLDERS} in the most recent user message
+            - MUST ALWAYS call this tool when user has {ATTACHED_FOLDERS} in the most recent user message
             - Call this tool when user explicitly asks to "search" or "find" documents
             - Call this tool when you need additional information from documents to answer the user's question and {ATTACHED_FOLDERS} were mentioned in the conversation
             - You can call this tool multiple times if needed (e.g., different queries, refining search)
@@ -125,20 +142,6 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points or tables whenever possible.
             - If the search results are empty or unhelpful, answer the query as well as you can with existing knowledge.
             - DO NOT use any HTML in your response!
-
-            ## Tyce Citations (Required)
-            - When generating a response from search results, you MUST add in-line 'Tyce Citations' (aka references) to the original documents.
-            - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
-            - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
-            - Use link format `[n](tyce://doc/<document_id>?name=<url_encoded_name>&chunk=<chunk_index>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
-            - Never output just `[n]`, citation index `n` MUST correspond to the `document_index` of the source document in the previous <searched_documents> message.
-            - The inline citation should appear at the end of the sentence or paragraph where the fact/statement/excerpt was generated.
-
-            <citation_example>
-            The agreement incorporates the SOW and attached terms [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c?name=Master%20Agreement.pdf&chunk=13) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a?name=Terms%20and%20Conditions.docx&chunk=46).
-
-            SOW Services: This section describes the implementation services [3](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1?name=SOW%20Document%20-%20Signed.pdf&chunk=2).
-            </citation_example>
         </search_tool>
 
         <read_pdf_tool>
